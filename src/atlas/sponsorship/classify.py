@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from atlas.sponsorship.text import TextSponsorship
 
 # Which register datasets count as strong current employer evidence for a country (B), vs historical (C).
-STRONG = {"GB": {"uk_sponsor_register"}, "US": {"us_lca_recent"}, "CA": {"ca_lmia_recent"}}
-HISTORICAL = {"US": {"us_lca_historical"}, "CA": {"ca_lmia_historical"}}
+STRONG = {"GB": {"uk_sponsor_register"}, "US": {"us_h1b_recent"}, "CA": {"ca_lmia_recent"}}
+HISTORICAL = {"US": {"us_h1b_historical"}, "CA": {"ca_lmia_historical"}}
 
 
 @dataclass
@@ -28,7 +28,7 @@ def decide(text: TextSponsorship, countries: list[str], register_hits: list[dict
         return SponsorDecision("D", "posting contains conflicting sponsorship statements", [{"type": "posting_text", "excerpt": text.excerpt}], True)
     strong = [h for h in register_hits if h["country"] in countries and h["dataset"] in STRONG.get(h["country"], set())]
     if strong:
-        return SponsorDecision("B", "employer has current official sponsorship record in job country; role not confirmed",
+        return SponsorDecision("B", "employer name matches a current official sponsorship record in the job country; legal entity and role not confirmed",
                                [{"type": "register", **h, "detail": json.loads(h["detail"] or "{}")} for h in strong])
     hist = [h for h in register_hits if h["country"] in countries and h["dataset"] in HISTORICAL.get(h["country"], set())]
     if hist:

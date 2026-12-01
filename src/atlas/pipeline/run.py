@@ -202,6 +202,10 @@ async def main(args) -> dict:
     WorkdayLane.reset(budget=args.workday_budget)
     limits = httpx.Limits(max_connections=20, max_keepalive_connections=10)
     async with httpx.AsyncClient(follow_redirects=True, limits=limits, timeout=30) as client:
+        if args.mode in ("full", "datasets"):
+            from atlas.sponsorship.datasets import H, refresh
+            with httpx.Client(headers=H, follow_redirects=True, timeout=60) as sync:
+                await asyncio.to_thread(refresh, store, sync, log)
         if args.mode in ("full", "discover"):
             await discover(store, client, log)
         if args.mode in ("full", "discover", "validate"):
@@ -209,7 +213,7 @@ async def main(args) -> dict:
         run_started = iso(now())
         if args.mode in ("full", "acquire"):
             await acquire(store, client, run_id, args.max_sources, t_end, args.detail_cap, log)
-        if args.mode in ("full", "acquire", "reassess"):
+        if args.mode in ("full", "acquire", "reassess", "datasets"):
             reassess(store, run_started, log)
     store.x("update pipeline_runs set finished_at=?, status='ok', stats=? where id=?", (iso(now()), json.dumps(log), run_id))
     store.commit()
@@ -222,7 +226,7 @@ async def main(args) -> dict:
 def cli():
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", default="data/atlas.db")
-    ap.add_argument("--mode", default="full", choices=["full", "discover", "validate", "acquire", "reassess"])
+    ap.add_argument("--mode", default="full", choices=["full", "discover", "validate", "acquire", "reassess", "datasets"])
     ap.add_argument("--minutes", type=float, default=12)
     ap.add_argument("--max-sources", type=int, default=250)
     ap.add_argument("--validate", type=int, default=300, help="frontier candidates to probe this run (expansion budget)")
