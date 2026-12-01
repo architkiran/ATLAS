@@ -38,3 +38,14 @@ def test_unknown_requirement_not_auto_passed():
 @pytest.mark.parametrize("title", ["Staff Analyst", "Lead Data Engineer", "Analytics Manager", "Principal Scientist"])
 def test_seniority_words(title):
     assert t(title, "").seniority == "senior"
+
+def test_section_headings_decide_required_vs_preferred():
+    desc = "Minimum Qualifications\n• 3+ years of experience in analytics\nPreferred Qualifications\n• 5+ years of experience with Tableau"
+    r = t("Data Analyst", desc)
+    assert r.required_years_min == 3 and r.preferred_years == 5 and not passes_gate(r)
+
+def test_strip_html_keeps_blocks():
+    from atlas.adapters.base import strip_html
+    out = strip_html("<h3>Preferred</h3><ul><li>4 years of experience</li></ul><p>Basic</p><ul><li>1 year of experience</li></ul>")
+    r = t("Analyst", out)
+    assert "\n" in out and r.preferred_years == 4

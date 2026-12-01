@@ -21,13 +21,20 @@ jobs:
       - run: pip install -e .
       - name: Restore state from data branch
         run: |
-          git fetch --depth 1 origin data:data 2>/dev/null && git --work-tree=/tmp/state checkout data -- . 2>/dev/null || echo "no prior state"
-          mkdir -p data && cp /tmp/state/atlas.db data/atlas.db 2>/dev/null || true
+          mkdir -p data
+          if git fetch --depth 1 origin data; then
+            git show FETCH_HEAD:atlas.db > data/atlas.db
+            echo "restored state: $(stat -c %s data/atlas.db) bytes"
+          else
+            echo "::warning::no data branch yet; starting from empty state"
+          fi
       - name: Write private profile
         env: { PROFILE: "${{ secrets.ATLAS_PROFILE_YAML }}" }
         run: if [ -n "$PROFILE" ]; then printf '%s' "$PROFILE" > config/profile.yaml; fi
       - name: Run pipeline
-        run: python -m atlas.pipeline.run --minutes "${{ github.event.inputs.minutes || '15' }}" --scheduled-for "${{ github.event.schedule || 'manual' }}"
+        run: |
+          test -s data/atlas.db || [ "$(git ls-remote --heads origin data | wc -l)" = "0" ] || { echo "::error::data branch exists but state restore failed"; exit 1; }
+          python -m atlas.pipeline.run --minutes "${{ github.event.inputs.minutes || '15' }}" --scheduled-for "${{ github.event.schedule || 'manual' }}" --workday-budget 40
       - name: Persist state to data branch
         run: |
           mkdir -p /tmp/out && cp data/atlas.db /tmp/out/ && cp -r apps/web/public/data /tmp/out/export

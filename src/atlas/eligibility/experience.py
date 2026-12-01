@@ -26,15 +26,32 @@ class ExperienceResult:
     reasons: list[str] = field(default_factory=list)
 
 
-def _sentences(text: str) -> list[str]:
-    return [s.strip() for s in re.split(r"(?<=[.!?;\n•])\s+|\n+|•", text) if s.strip()]
+HEAD_PREF = re.compile(r"^\W*(preferred|nice[- ]to[- ]have|bonus|desired|desirable|additional|plus)\b.{0,40}$", re.I)
+HEAD_REQ = re.compile(r"^\W*(required|requirements|minimum|basic|must[- ]have|qualifications|what you(?:'|’)ll need|who you are|you have|about you)\b.{0,40}$", re.I)
+
+
+def _sentences(text: str) -> list[tuple[str, bool]]:
+    """(sentence, under_preferred_heading). Headings are short standalone lines."""
+    out, pref_section = [], False
+    for line in (text or "").split("\n"):
+        ln = line.strip(" •-*\t")
+        if not ln:
+            continue
+        if len(ln) <= 60 and HEAD_PREF.match(ln):
+            pref_section = True; continue
+        if len(ln) <= 60 and HEAD_REQ.match(ln):
+            pref_section = False; continue
+        for s in re.split(r"(?<=[.!?;])\s+", ln):
+            if s.strip():
+                out.append((s.strip(), pref_section))
+    return out
 
 
 def extract(title: str, description: str) -> ExperienceResult:
     r = ExperienceResult()
     req: list[float] = []
     pref: list[float] = []
-    for s in _sentences(description):
+    for s, in_pref in _sentences(description):
         nums: list[float] = []
         m = RANGE.search(s)
         if m:
@@ -45,7 +62,7 @@ def extract(title: str, description: str) -> ExperienceResult:
         if not nums:
             continue
         r.evidence.append(s[:240])
-        (pref if PREF.search(s) else req).extend(nums)
+        (pref if (in_pref or PREF.search(s)) else req).extend(nums)
     if req:
         r.required_years_min = max(req)
     if pref:

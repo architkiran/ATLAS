@@ -53,7 +53,10 @@ def process(store: Store, p: RawPosting, company_name: str | None, now: datetime
 
     cls = classify(p.title, p.description_text)
     exp = extract(p.title, p.description_text)
-    ctry = countries(p.location_raw) or ([p.extra["country"][:2].upper()] if p.extra.get("country") and len(p.extra["country"]) == 2 else [])
+    ctry = countries(p.location_raw)
+    if not ctry and isinstance(p.extra.get("country"), str) and len(p.extra["country"]) == 2:
+        code = p.extra["country"].upper().replace("UK", "GB")
+        ctry = [code if code in ("US", "CA", "GB", "AU") else "OTHER"]
     fr = assess(p.dates, job_first, now, reposted=reposted)  # job_first carries prior observations, so re-seen jobs are never "new"
     txt = analyze(p.description_text)
     sp = decide(txt, ctry, register_hits(store, cnorm))

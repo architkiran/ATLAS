@@ -14,13 +14,15 @@ UK = ["united kingdom", "england", "scotland", "wales", "northern ireland", "lon
       "leeds", "bristol", "cambridge, uk", "belfast", "cardiff", "reading, uk", "\\buk\\b", "great britain"]
 AU = ["australia", "sydney", "melbourne", "brisbane", "perth", "adelaide", "canberra", "new south wales", "victoria, au", "queensland",
       "\\bnsw\\b", "\\bvic\\b", "\\bqld\\b", "\\bact\\b, au"]
-OTHER = ["india", "bangalore", "bengaluru", "hyderabad", "germany", "berlin", "munich", "france", "paris", "netherlands", "amsterdam",
+OTHER = ["india", "bangalore", "bengaluru", "hyderabad", "pune", "chennai", "mumbai", "gurgaon", "gurugram", "noida", "delhi", "germany", "berlin", "munich", "france", "paris", "netherlands", "amsterdam",
          "ireland", "dublin", "singapore", "japan", "tokyo", "poland", "warsaw", "spain", "madrid", "brazil", "mexico", "china", "israel",
          "tel aviv", "switzerland", "zurich", "philippines", "romania", "portugal", "lisbon", "italy", "sweden", "hong kong", "costa rica"]
 
 
 def _rx(words):
-    return re.compile("|".join(w if w.startswith("\\b") else re.escape(w) for w in words), re.I)
+    def b(w):  # word boundaries only where the term starts/ends with a word character ("u.s." must still match)
+        return (r"\b" if w[0].isalnum() else "") + re.escape(w) + (r"\b" if w[-1].isalnum() else "")
+    return re.compile("|".join(w if w.startswith("\\b") else b(w) for w in words), re.I)
 
 
 _US, _CA, _UK, _AU, _OT = _rx(US_NAMES), _rx(CA), _rx(UK), _rx(AU), _rx(OTHER)
@@ -32,14 +34,15 @@ def countries(loc: str | None) -> list[str]:
     if not loc:
         return []
     out = []
+    other = bool(_OT.search(loc))
     for code, rx in (("CA", _CA), ("GB", _UK), ("AU", _AU)):
         if rx.search(loc):
             out.append(code)
     if _PR.search(loc) and "CA" not in out and not _ST.search(loc):
         out.append("CA")
-    if _US.search(loc) or _ST.search(loc):
+    if _US.search(loc) or (_ST.search(loc) and not other):   # "Bengaluru, KA, IN" is not Indiana
         out.append("US")
-    if not out and _OT.search(loc):
+    if not out and other:
         out.append("OTHER")
     return out
 

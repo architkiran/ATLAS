@@ -11,7 +11,11 @@ export function IntervalBar({ job, scale = false }: { job: Job; scale?: boolean 
   const l = job.latest_possible_at ? new Date(job.latest_possible_at).getTime() : null;
   let label: string;
   let mark: JSX.Element | null = null;
-  if (pub) {
+  const oldest = pub ?? l;
+  if (oldest && oldest < lo) {
+    mark = <span className="old" />;   // off the left edge: posted more than 7 days ago
+    label = pub ? `Published ${new Date(pub).toLocaleDateString()}, more than 7 days ago` : `Posted more than 7 days ago`;
+  } else if (pub) {
     mark = <span className="pt" style={{ left: `${x(pub)}%` }} />;
     label = `Published ${new Date(pub).toLocaleString()}`;
   } else if (l) {

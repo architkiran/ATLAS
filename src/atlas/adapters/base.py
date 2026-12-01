@@ -56,9 +56,15 @@ def probe_result(status: int) -> str:
 
 
 def strip_html(html: str) -> str:
+    """HTML -> text that keeps block structure (one block per line), so section headings such as
+    'Preferred qualifications' stay attached to their own lines instead of bleeding into neighbours."""
     text = re.sub(r"(?is)<(script|style).*?</\1>", " ", unescape(html or ""))
+    text = re.sub(r"(?i)<\s*(br|/p|/div|/li|/h[1-6]|/tr|/ul|/ol)\s*/?>", "\n", text)
+    text = re.sub(r"(?i)<\s*li[^>]*>", "\n• ", text)
     text = re.sub(r"(?s)<[^>]+>", " ", text)
-    return re.sub(r"\s+", " ", unescape(text)).strip()
+    text = unescape(text).replace("\xa0", " ")
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in text.split("\n")]
+    return "\n".join(ln for ln in lines if ln)
 
 
 def parse_dt(v) -> datetime | None:

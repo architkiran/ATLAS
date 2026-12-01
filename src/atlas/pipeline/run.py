@@ -173,6 +173,26 @@ async def acquire(store: Store, client: httpx.AsyncClient, run_id: int, max_sour
     log.update(stats)
 
 
+def reassess(store: Store, touched_since: str, log: dict) -> None:
+    """Re-apply current rules (taxonomy, experience, freshness, sponsorship, ranking) to stored open jobs not refreshed
+    in this run, so logic fixes take effect immediately instead of waiting for each source's next fetch."""
+    from atlas.contracts.models import DateField, RawPosting
+    rows = store.q("""select j.*, o.source_id, o.external_id, o.raw_dates from jobs j
+                      join observations o on o.job_id = j.id and o.active = 1
+                      where j.status='open' and j.updated_at < ? group by j.id""", (touched_since,))
+    n = 0
+    for r in rows:
+        p = RawPosting(source_id=r["source_id"], platform=r["source_id"].split(":")[0], external_id=r["external_id"],
+                       company_slug=r["company_key"], company_name=r["company_name"], title=r["title"], location_raw=r["location"],
+                       description_text=r["description"] or "", apply_url=r["apply_url"], canonical_url=r["canonical_url"],
+                       employment_type_raw=r["employment_type"], dates=[DateField.model_validate(d) for d in json.loads(r["raw_dates"])],
+                       retrieved_at=now(), extra={"requisition_id": r["requisition_id"]} if r["requisition_id"] else {})
+        process(store, p, r["company_name"])
+        n += 1
+    store.commit()
+    log["reassessed"] = n
+
+
 async def main(args) -> dict:
     store = Store(args.db)
     t_end = time.monotonic() + args.minutes * 60
@@ -186,8 +206,11 @@ async def main(args) -> dict:
             await discover(store, client, log)
         if args.mode in ("full", "discover", "validate"):
             await validate(store, client, args.validate, log)
+        run_started = iso(now())
         if args.mode in ("full", "acquire"):
             await acquire(store, client, run_id, args.max_sources, t_end, args.detail_cap, log)
+        if args.mode in ("full", "acquire", "reassess"):
+            reassess(store, run_started, log)
     store.x("update pipeline_runs set finished_at=?, status='ok', stats=? where id=?", (iso(now()), json.dumps(log), run_id))
     store.commit()
     from atlas.pipeline.export import export
@@ -199,7 +222,7 @@ async def main(args) -> dict:
 def cli():
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", default="data/atlas.db")
-    ap.add_argument("--mode", default="full", choices=["full", "discover", "validate", "acquire"])
+    ap.add_argument("--mode", default="full", choices=["full", "discover", "validate", "acquire", "reassess"])
     ap.add_argument("--minutes", type=float, default=12)
     ap.add_argument("--max-sources", type=int, default=250)
     ap.add_argument("--validate", type=int, default=300, help="frontier candidates to probe this run (expansion budget)")

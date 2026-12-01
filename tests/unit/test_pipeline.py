@@ -44,3 +44,11 @@ def test_distinct_requisitions_never_merge(tmp_path):
     a, _ = process(st, post("1", "Data Analyst", "x", req="R-1"), None, NOW)
     b, _ = process(st, post("2", "Data Analyst", "x", req="R-2"), None, NOW)
     assert a != b
+
+def test_reassess_applies_new_rules(tmp_path, monkeypatch):
+    from atlas.pipeline.run import reassess
+    st = Store(tmp_path / "t.db")
+    process(st, post("1", "Product Design Engineer (Early Career)", "SQL Python"), None, NOW - timedelta(days=1))
+    st.x("update jobs set family='graduate_programs', updated_at=?", ((NOW - timedelta(days=1)).isoformat(),)); st.commit()
+    log = {}; reassess(st, NOW.isoformat(), log)
+    assert log["reassessed"] == 1 and st.q("select family from jobs")[0]["family"] is None

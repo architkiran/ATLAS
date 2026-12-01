@@ -25,3 +25,7 @@ def test_countries(loc, exp):
 ])
 def test_text(txt, sig):
     assert analyze(txt).signal == sig
+
+@pytest.mark.parametrize("loc,exp", [("Bengaluru, KA, IN", ["OTHER"]), ("Indianapolis, IN", ["US"]), ("Pune, MH, IN", ["OTHER"])])
+def test_state_code_collisions(loc, exp):
+    assert countries(loc) == exp

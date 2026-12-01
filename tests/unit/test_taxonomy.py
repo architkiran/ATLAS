@@ -23,3 +23,7 @@ def test_semantic_expansion():
 
 def test_prefilter():
     assert title_maybe_relevant("Financial Analyst") and not title_maybe_relevant("Account Executive")
+
+@pytest.mark.parametrize("t", ["Product Design Engineer (Early Career)", "Site Reliability Engineer - Data Engineering", "SRE, Data Platform"])
+def test_false_positives_from_live_run(t):
+    assert not classify(t).relevant

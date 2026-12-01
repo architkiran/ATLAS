@@ -21,12 +21,12 @@ families:
   graduate_programs:
     tier: 4
     title: ['graduate (analyst|data|analytics|technology|business|engineering|consulting|rotational|development) (program|programme|scheme)',
-            'graduate scheme', 'graduate programme', 'graduate program', 'emerging talent', 'early careers?( program)?', 'university graduate',
+            'graduate scheme', 'graduate programme', 'graduate program', 'emerging talent', 'early careers? (program|programme)', 'university graduate',
             'campus hire', 'management trainee', 'leadership development program', 'new grad', 'analyst development program',
             'technology development program', '20(2[6-9]|3[0-9]) (graduate|analyst|new grad)']
 signals: ['\bsql\b', 'python', 'tableau', 'power bi', 'excel', 'dashboards?', 'reporting', 'etl', 'data model', 'statistic', 'forecast',
           'analytics', 'pandas', 'spark', 'data pipeline', 'visuali[sz]', 'kpi']
 exclude_title: ['intern(ship)?\b', 'co-?op\b', 'sales (representative|executive|associate)', 'account executive', 'administrative assistant',
-                'receptionist', 'nurse', 'driver', 'warehouse', 'technician', 'mechanic', 'cashier', 'recruiter', 'teacher', 'professor', 'phd']
+                'receptionist', 'nurse', 'driver', 'warehouse', 'technician', 'mechanic', 'cashier', 'recruiter', 'teacher', 'professor', 'phd', 'site reliability', '\bsre\b', 'design engineer', 'security engineer']
 # server-side search terms for platforms that support text search (keeps request volume low)
 search_terms: ['analyst', 'data', 'analytics', 'graduate', 'business intelligence', 'new grad']
