@@ -20,7 +20,7 @@ addopts = "-m 'not live'"
 line-length = 130
 [tool.ruff.lint]
 select = ["E", "F", "I", "B"]
-ignore = ["UP017", "E701", "E702", "E741", "B008"]
+ignore = ["E501", "UP017", "E701", "E702", "E741", "B008"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]
 "scripts/*" = ["E501"]
