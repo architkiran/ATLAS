@@ -15,7 +15,7 @@ resumes/
 .DS_Store
 config/profile.yaml
 ATLAS_MASTER_PROMPT.md
-.atlas_sync.tgz
+.atlas_sync*.tgz
 data/
 apps/web/public/data/
 *.tsbuildinfo
