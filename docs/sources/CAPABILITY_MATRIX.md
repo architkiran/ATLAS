@@ -12,6 +12,8 @@ GitHub Actions run on 2026-12-01 (public tenants, no authentication).
 | Workable | public widget API | verified (1/2) | `published_on`, date only (cannot prove a 24h boundary) | `workable` slug 404 |
 | Recruitee | public offers API | verified (1/2) | `published_at` + `created_at` | `recruitee` slug 404 |
 
-Not yet implemented: Workday, iCIMS, Oracle, SuccessFactors, Personio, Teamtailor, BambooHR, and all job boards.
+| Workday | public career-site JSON (grey, see ADR 0003) | partial: works, but GitHub runner IPs get HTTP 429 after ~3 requests | `postedOn` relative string -> interval, never verified | paced single lane, 40 requests/run budget |
+
+Not yet implemented: iCIMS, Oracle, SuccessFactors, Personio, Teamtailor, BambooHR, and all job boards.
 LinkedIn, Indeed, Glassdoor, Handshake: no permitted free automated access is assumed; import paths only (see RESEARCH_SOURCES.md when ready).
 Hand-written fixtures prove parsing only; live results above are the evidence of operation.
