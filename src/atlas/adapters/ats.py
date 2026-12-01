@@ -2,6 +2,8 @@
 unverified until a live smoke test confirms them (see docs/sources/CAPABILITY_MATRIX.md)."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from atlas.adapters.base import Adapter, strip_html
 from atlas.contracts.models import RawPosting
 from atlas.contracts.models import TimestampSemantics as S
