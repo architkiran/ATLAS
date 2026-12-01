@@ -14,11 +14,16 @@ Last updated: 2026-12-01
 - Live smoke run: ~4,500 real postings from 19 real tenants; SmartRecruiters pagination fixed after live run exposed 100-row cap
 - CI + live-smoke workflows; unit and contract tests
 
+## Done (research)
+- docs/sources/RESEARCH_SOURCES.md, RESEARCH_VISA_DATA.md, docs/deployment/RESEARCH_INFRA.md (agent-written, UNVERIFIED items flagged; to be confirmed by CI runs)
+- Core Postgres schema (database/migrations/0001_init.sql) with RLS, validated in CI against Postgres 16
+- Ashby publishedAt downgraded to last-updated per research (never qualifies as verified original)
+
 ## In progress
-- Research agents: source access matrix, infra free tiers, visa datasets
+- Persistence layer and pipeline runner
 
 ## Pending
-- Postgres schema, pipeline persistence, dedup, discovery frontier, sponsorship datasets, ranking, UI, deployment
+- Pipeline persistence, dedup, discovery frontier, sponsorship datasets, ranking, UI, deployment
 
 ## Operational status (honest)
 | Platform | Status |
