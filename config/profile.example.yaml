@@ -1,0 +1,11 @@
+# Candidate profile. Edit freely; the latest uploaded resume is authoritative. No qualification is hardcoded in logic.
+target_countries: [US, CA, GB, AU]
+max_required_years: 2
+needs_sponsorship: true
+graduation: "YYYY-MM"   # set in your private config/profile.yaml
+degrees: ["MS Computer Science", "BE Computer Science and Engineering"]
+skills: [python, sql, excel, power bi, tableau, pandas, numpy, scikit-learn, pyspark, spark, postgresql, mysql, duckdb, etl,
+         data modeling, google cloud, gcp, bigquery, statistics, machine learning, git, github, aws, airflow, dbt, looker, kafka]
+preferred_industries: [fintech, financial services, banking, payments, technology, manufacturing]
+excluded_employers: []
+ranking_weights: {sponsorship: 0.30, skills: 0.25, experience: 0.20, family: 0.10, freshness: 0.10, evidence: 0.05}

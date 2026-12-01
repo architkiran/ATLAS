@@ -76,14 +76,16 @@ def assess(dates: list[DateField], first_observed: datetime, now: datetime,
 
     # No original-publish field. A created timestamp is a bound, not proof.
     bounds = [_utc(d.value) for d in created + upd + unk]
+    lows = [_utc(d.earliest) for d in created + upd + unk if d.earliest]
+    earliest = max(lows) if lows else None
     if bounds:
         latest = min(min(bounds), now)
         # If every source date is older than the window the job is certainly not a 24h original post.
         if latest < now - WINDOW and not upd:
-            return FreshnessResult(FreshnessClass.SOURCE_UNCERTAIN, None, None, latest, False, False,
+            return FreshnessResult(FreshnessClass.SOURCE_UNCERTAIN, None, earliest, latest, False, False,
                                    "source-reported date older than window, semantics unverified")
         # Updated-only data never qualifies as new.
-        return FreshnessResult(FreshnessClass.SOURCE_UNCERTAIN, None, None, latest, False,
+        return FreshnessResult(FreshnessClass.SOURCE_UNCERTAIN, None, earliest, latest, False,
                                first_observed >= now - WINDOW and not prior_observed,
                                "source date has uncertain semantics; shown in unverified feed only")
     return FreshnessResult(FreshnessClass.FIRST_OBSERVED_ONLY, None, None, first_observed, False,

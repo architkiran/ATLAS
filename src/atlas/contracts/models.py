@@ -21,6 +21,7 @@ class DateField(BaseModel):
     value: datetime | None            # timezone-aware UTC, or None
     semantics: TimestampSemantics
     date_only: bool = False           # source gave a day without a time
+    earliest: datetime | None = None  # lower bound when the source only gives an interval (e.g. 'Posted 3 Days Ago')
 
 
 class RawPosting(BaseModel):

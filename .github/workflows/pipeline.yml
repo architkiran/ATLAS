@@ -1,0 +1,37 @@
+name: pipeline
+# 8, 11, 14, 17, 20 America/New_York during EST (UTC-5). GitHub cron is UTC-only, so during EDT runs land one hour later
+# (9, 12, 15, 18, 21 ET). GitHub may also delay scheduled runs; scheduled vs actual times are recorded per run.
+on:
+  schedule:
+    - cron: "3 13,16,19,22 * * *"
+    - cron: "3 1 * * *"
+  workflow_dispatch:
+    inputs:
+      minutes: { description: "wall-clock budget", default: "15" }
+concurrency: { group: pipeline, cancel-in-progress: false }   # overlap lock
+permissions: { contents: write }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -e .
+      - name: Restore state from data branch
+        run: |
+          git fetch --depth 1 origin data:data 2>/dev/null && git --work-tree=/tmp/state checkout data -- . 2>/dev/null || echo "no prior state"
+          mkdir -p data && cp /tmp/state/atlas.db data/atlas.db 2>/dev/null || true
+      - name: Write private profile
+        env: { PROFILE: "${{ secrets.ATLAS_PROFILE_YAML }}" }
+        run: if [ -n "$PROFILE" ]; then printf '%s' "$PROFILE" > config/profile.yaml; fi
+      - name: Run pipeline
+        run: python -m atlas.pipeline.run --minutes "${{ github.event.inputs.minutes || '15' }}" --scheduled-for "${{ github.event.schedule || 'manual' }}"
+      - name: Persist state to data branch
+        run: |
+          mkdir -p /tmp/out && cp data/atlas.db /tmp/out/ && cp -r apps/web/public/data /tmp/out/export
+          cd /tmp/out && git init -q && git checkout -q -b data
+          git -c user.name=atlas-bot -c user.email=atlas-bot@users.noreply.github.com add -A
+          git -c user.name=atlas-bot -c user.email=atlas-bot@users.noreply.github.com commit -qm "state: $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data

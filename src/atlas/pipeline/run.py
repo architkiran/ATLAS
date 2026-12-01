@@ -1,0 +1,192 @@
+"""Orchestrator: discovery -> validation -> acquisition -> processing -> lifecycle -> export.
+Bounded by wall-clock budget, per-run source cap and the BudgetManager mode. Idempotent: safe to re-run."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import time
+from datetime import datetime, timedelta, timezone
+
+import httpx
+
+from atlas.adapters.base import AdapterError, ErrorClass
+from atlas.adapters.registry import ADAPTERS
+from atlas.adapters.workday import Workday
+from atlas.db.store import Store
+from atlas.discovery.detect import detect
+from atlas.discovery.seeds import github_seed_urls, urls_in_text
+from atlas.eligibility.taxonomy import search_terms, title_maybe_relevant
+from atlas.pipeline.process import process
+
+UTC = timezone.utc
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def iso(d: datetime) -> str:
+    return d.isoformat()
+
+
+def add_frontier(store: Store, platform: str, slug: str, company: str | None, origin: str, relevance: float = 0.5) -> bool:
+    cur = store.x("insert or ignore into frontier (platform, slug, company_name, origin, relevance, discovered_at) values (?,?,?,?,?,?)",
+                  (platform, slug, company, origin, relevance, iso(now())))
+    return cur.rowcount == 1
+
+
+async def discover(store: Store, client: httpx.AsyncClient, log: dict) -> None:
+    added = 0
+    async for url, company, origin in github_seed_urls(client):
+        if url is None:
+            log.setdefault("seed_errors", []).append(origin)
+            continue
+        t = detect(url)
+        if t and t.platform in ADAPTERS:
+            added += add_frontier(store, t.platform, t.slug, company, origin)
+    store.commit()
+    log["frontier_added"] = added
+
+
+async def validate(store: Store, client: httpx.AsyncClient, limit: int, log: dict) -> None:
+    """Probe queued frontier candidates; only a successful real probe activates a source."""
+    rows = store.q("select * from frontier where status='queued' order by relevance desc, id limit ?", (limit,))
+    sem, ok = asyncio.Semaphore(8), 0
+
+    async def one(r):
+        nonlocal ok
+        async with sem:
+            a = ADAPTERS[r["platform"]](client)
+            good = await a.probe(r["slug"])
+        sid = f"{r['platform']}:{r['slug']}"
+        store.x("update frontier set status=?, validated_at=?, result=? where id=?",
+                ("validated" if good else "rejected", iso(now()), "probe ok" if good else "probe failed", r["id"]))
+        if good:
+            ok += 1
+            store.x("""insert or ignore into sources (id, platform, slug, company_name, state, discovery_method, discovered_from, priority, next_run_at, created_at)
+                       values (?,?,?,?, 'active', 'autonomous_discovery', ?, ?, ?, ?)""",
+                    (sid, r["platform"], r["slug"], r["company_name"], r["origin"], r["relevance"], iso(now()), iso(now())))
+
+    await asyncio.gather(*(one(r) for r in rows))
+    store.commit()
+    log["validated"], log["validated_ok"] = len(rows), ok
+
+
+async def hydrate(adapter, posting):
+    if posting.platform == "workday":
+        return await adapter.hydrate(posting)
+    if posting.platform == "smartrecruiters":
+        r = await adapter.client.get(f"https://api.smartrecruiters.com/v1/companies/{posting.company_slug}/postings/{posting.external_id}", timeout=30)
+        if r.status_code == 200:
+            secs = (r.json().get("jobAd") or {}).get("sections") or {}
+            from atlas.adapters.base import strip_html
+            posting.description_text = strip_html(" ".join((v or {}).get("text", "") for v in secs.values()))
+    return posting
+
+
+async def acquire(store: Store, client: httpx.AsyncClient, run_id: int, max_sources: int, deadline: float, detail_cap: int, log: dict):
+    due = store.q("""select * from sources where state in ('active','degraded','approved') and (next_run_at is null or next_run_at <= ?)
+                     order by priority desc, coalesce(last_success_at,'') asc limit ?""", (iso(now()), max_sources))
+    sem = asyncio.Semaphore(6)
+    stats = {"sources_attempted": 0, "sources_ok": 0, "fetched": 0, "prefiltered": 0, "processed": 0, "new_jobs": 0, "details": 0, "failures": {}}
+    detail_budget = [detail_cap]
+    lock = asyncio.Lock()
+
+    async def one(src):
+        if time.monotonic() > deadline:
+            return
+        async with sem:
+            started, t0 = now(), time.monotonic()
+            stats["sources_attempted"] += 1
+            adapter = Workday(client, terms=search_terms()) if src["platform"] == "workday" else ADAPTERS[src["platform"]](client)
+            try:
+                postings = await adapter.fetch(src["slug"], src["id"])
+            except AdapterError as e:
+                fails = src["consecutive_failures"] + 1
+                state = "retired" if e.klass == ErrorClass.NOT_FOUND and fails >= 2 else "degraded" if fails >= 3 else src["state"]
+                backoff = timedelta(hours=min(72, 2 ** fails))
+                async with lock:
+                    store.x("update sources set consecutive_failures=?, state=?, last_attempt_at=?, last_error=?, next_run_at=? where id=?",
+                            (fails, state, iso(started), e.klass.value, iso(now() + backoff), src["id"]))
+                    store.x("insert into source_runs (source_id, pipeline_run_id, started_at, finished_at, ok, error_class, duration_ms) values (?,?,?,?,0,?,?)",
+                            (src["id"], run_id, iso(started), iso(now()), e.klass.value, int((time.monotonic() - t0) * 1000)))
+                stats["failures"][e.klass.value] = stats["failures"].get(e.klass.value, 0) + 1
+                return
+            cand = [p for p in postings if title_maybe_relevant(p.title)]
+            for p in cand:
+                if p.extra.get("needs_detail") and detail_budget[0] > 0 and time.monotonic() < deadline:
+                    detail_budget[0] -= 1
+                    try:
+                        await hydrate(adapter, p)
+                        stats["details"] += 1
+                    except Exception:  # noqa: BLE001  detail failure leaves description empty -> review
+                        pass
+            async with lock:
+                new = 0
+                seen_ids = [p.external_id for p in cand]
+                for p in cand:
+                    _, is_new = process(store, p, src["company_name"])
+                    new += is_new
+                    for u in urls_in_text(p.description_text):  # autonomous expansion from links inside vacancies
+                        t = detect(u)
+                        if t and t.platform in ADAPTERS and t.source_id != src["id"]:
+                            add_frontier(store, t.platform, t.slug, None, f"job_description:{src['id']}", 0.6)
+                # lifecycle: postings no longer returned by a successful fetch are inactive; jobs with no active observation close
+                ph = ",".join("?" * len(seen_ids)) or "''"
+                store.x(f"update observations set active=0 where source_id=? and external_id not in ({ph})", (src["id"], *seen_ids))
+                rel = store.q("select count(*) c from jobs j join observations o on o.job_id=j.id where o.source_id=? and o.active=1 and j.family is not null", (src["id"],))[0]["c"]
+                hours = 4 if rel >= 3 else 12 if rel >= 1 else 72   # adaptive cadence by unique relevant yield
+                store.x("""update sources set consecutive_failures=0, state='active', last_attempt_at=?, last_success_at=?, last_error=null,
+                           next_run_at=?, jobs_seen=?, relevant_jobs=? where id=?""",
+                        (iso(started), iso(now()), iso(now() + timedelta(hours=hours)), len(postings), rel, src["id"]))
+                store.x("""insert into source_runs (source_id, pipeline_run_id, started_at, finished_at, ok, jobs_fetched, jobs_relevant, jobs_new, duration_ms)
+                           values (?,?,?,?,1,?,?,?,?)""", (src["id"], run_id, iso(started), iso(now()), len(postings), len(cand), new, int((time.monotonic() - t0) * 1000)))
+                store.commit()
+            stats["sources_ok"] += 1; stats["fetched"] += len(postings); stats["prefiltered"] += len(cand)
+            stats["processed"] += len(cand); stats["new_jobs"] += new
+
+    await asyncio.gather(*(one(s) for s in due))
+    store.x("""update jobs set status='closed' where status='open' and not exists
+               (select 1 from observations o where o.job_id = jobs.id and o.active=1)""")
+    store.commit()
+    log.update(stats)
+
+
+async def main(args) -> dict:
+    store = Store(args.db)
+    t_end = time.monotonic() + args.minutes * 60
+    run_id = store.x("insert into pipeline_runs (kind, scheduled_for, started_at) values (?,?,?)", (args.mode, args.scheduled_for, iso(now()))).lastrowid
+    store.commit()
+    log: dict = {}
+    limits = httpx.Limits(max_connections=20, max_keepalive_connections=10)
+    async with httpx.AsyncClient(follow_redirects=True, limits=limits, timeout=30) as client:
+        if args.mode in ("full", "discover"):
+            await discover(store, client, log)
+        if args.mode in ("full", "discover", "validate"):
+            await validate(store, client, args.validate, log)
+        if args.mode in ("full", "acquire"):
+            await acquire(store, client, run_id, args.max_sources, t_end, args.detail_cap, log)
+    store.x("update pipeline_runs set finished_at=?, status='ok', stats=? where id=?", (iso(now()), json.dumps(log), run_id))
+    store.commit()
+    from atlas.pipeline.export import export
+    export(store, args.export)
+    print(json.dumps(log, indent=1))
+    return log
+
+
+def cli():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--db", default="data/atlas.db")
+    ap.add_argument("--mode", default="full", choices=["full", "discover", "validate", "acquire"])
+    ap.add_argument("--minutes", type=float, default=12)
+    ap.add_argument("--max-sources", type=int, default=250)
+    ap.add_argument("--validate", type=int, default=300, help="frontier candidates to probe this run (expansion budget)")
+    ap.add_argument("--detail-cap", type=int, default=250)
+    ap.add_argument("--scheduled-for", default=None)
+    ap.add_argument("--export", default="apps/web/public/data")
+    asyncio.run(main(ap.parse_args()))
+
+
+if __name__ == "__main__":
+    cli()
