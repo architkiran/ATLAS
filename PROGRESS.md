@@ -11,6 +11,7 @@ Last updated: 2026-12-01
 ## Done
 - Package skeleton, typed contracts, 6 ATS adapters (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee) with error classification
 - 24h freshness engine (strict; updated_at never verifies), experience/seniority extractor, budget manager
+- Live smoke run: ~4,500 real postings from 19 real tenants; SmartRecruiters pagination fixed after live run exposed 100-row cap
 - CI + live-smoke workflows; unit and contract tests
 
 ## In progress
@@ -22,5 +23,5 @@ Last updated: 2026-12-01
 ## Operational status (honest)
 | Platform | Status |
 |---|---|
-| greenhouse, lever, ashby, smartrecruiters, workable, recruitee | contract-tested, NOT yet live-verified |
+| greenhouse, lever, ashby, smartrecruiters, workable, recruitee | live-verified 2026-12-01 via CI (see docs/sources/CAPABILITY_MATRIX.md) |
 | everything else | not implemented |

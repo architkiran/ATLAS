@@ -71,7 +71,30 @@ class SmartRecruiters(Adapter):
     platform = "smartrecruiters"
     date_semantics = {"releasedDate": S.ORIGINAL_PUBLISH}
 
-    def endpoint(self, slug): return f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=100"
+    PAGE = 100
+    MAX_PAGES = 30  # hard ceiling per tenant per run (3000 postings); protects free-tier budget
+
+    def endpoint(self, slug): return f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit={self.PAGE}"
+
+    async def fetch(self, slug, source_id=None):
+        from atlas.adapters.base import AdapterError, ErrorClass, classify
+        out, offset = [], 0
+        for _ in range(self.MAX_PAGES):
+            try:
+                r = await self.client.get(self.endpoint(slug) + f"&offset={offset}", timeout=30)
+            except Exception as e:  # noqa: BLE001
+                raise AdapterError(ErrorClass.NETWORK, str(e)) from e
+            classify(r)
+            try:
+                p = r.json()
+                page = self.parse(p, slug, source_id or f"{self.platform}:{slug}", datetime.now(timezone.utc))
+            except (ValueError, KeyError, TypeError) as e:
+                raise AdapterError(ErrorClass.PARSE, repr(e)) from e
+            out += page
+            offset += self.PAGE
+            if not page or offset >= int(p.get("totalFound", 0)):
+                break
+        return out
 
     def parse(self, p, slug, sid, now):
         out = []

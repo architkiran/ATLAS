@@ -17,7 +17,7 @@ CASES = {
  "ashby": ("https://api.ashbyhq.com/posting-api/job-board/acme?includeCompensation=true",
    {"jobs": [{"id": "x", "title": "Junior Data Engineer", "publishedAt": "2026-11-30T12:00:00.000+00:00", "jobUrl": "https://jobs.ashbyhq.com/acme/x", "location": "Remote", "descriptionPlain": "ETL"},
              {"id": "y", "title": "Hidden", "isListed": False, "jobUrl": "u"}]}),
- "smartrecruiters": ("https://api.smartrecruiters.com/v1/companies/acme/postings?limit=100",
+ "smartrecruiters": ("https://api.smartrecruiters.com/v1/companies/acme/postings?limit=100&offset=0",
    {"content": [{"id": "1", "name": "Graduate Analyst", "releasedDate": "2026-11-30T08:00:00.000Z", "location": {"city": "London", "country": "gb"}}]}),
  "workable": ("https://apply.workable.com/api/v1/widget/accounts/acme?details=true",
    {"name": "Acme", "jobs": [{"shortcode": "AB12", "title": "Analyst", "published_on": "2026-11-30", "city": "Toronto", "country": "Canada", "url": "https://apply.workable.com/acme/j/AB12/"}]}),
@@ -65,3 +65,13 @@ async def test_recruitee_publish_date_parsed():
         async with httpx.AsyncClient() as c:
             j = (await ADAPTERS["recruitee"](c).fetch("acme"))[0]
     assert {d.name for d in j.dates} == {"published_at", "created_at"}
+
+async def test_smartrecruiters_paginates():
+    base = "https://api.smartrecruiters.com/v1/companies/acme/postings?limit=100"
+    mk = lambda i: {"id": str(i), "name": f"J{i}", "releasedDate": "2026-11-30T08:00:00.000Z"}  # noqa: E731
+    with respx.mock:
+        respx.get(base + "&offset=0").mock(return_value=httpx.Response(200, json={"totalFound": 150, "content": [mk(i) for i in range(100)]}))
+        respx.get(base + "&offset=100").mock(return_value=httpx.Response(200, json={"totalFound": 150, "content": [mk(i) for i in range(100, 150)]}))
+        async with httpx.AsyncClient() as c:
+            jobs = await ADAPTERS["smartrecruiters"](c).fetch("acme")
+    assert len(jobs) == 150
