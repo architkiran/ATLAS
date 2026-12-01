@@ -53,7 +53,7 @@ class Lever(Adapter):
 
 class Ashby(Adapter):
     platform = "ashby"
-    date_semantics = {"publishedAt": S.ORIGINAL_PUBLISH}  # field name per Ashby posting-api docs; verify live
+    date_semantics = {"publishedAt": S.LAST_UPDATED}  # research: Ashby documents this as "last published"; conservative until proven
 
     def endpoint(self, slug): return f"https://api.ashbyhq.com/posting-api/job-board/{slug}?includeCompensation=true"
 
