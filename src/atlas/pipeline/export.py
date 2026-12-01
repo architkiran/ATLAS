@@ -24,6 +24,7 @@ def _row(r) -> dict:
     d = {k: r[k] for k in JOB_COLS}
     for k in JSON_COLS:
         d[k] = json.loads(d[k] or "[]")
+    d["countries"] = sorted({c if c in ("US", "CA", "GB", "AU") else "OTHER" for c in d["countries"]})
     for k in ("in_verified_24h", "in_unverified_new", "needs_review", "eligible", "masters_sub"):
         d[k] = bool(d[k])
     return d

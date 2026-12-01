@@ -237,7 +237,7 @@ def cli():
     ap.add_argument("--minutes", type=float, default=12)
     ap.add_argument("--max-sources", type=int, default=250)
     ap.add_argument("--validate", type=int, default=300, help="frontier candidates to probe this run (expansion budget)")
-    ap.add_argument("--detail-cap", type=int, default=250)
+    ap.add_argument("--detail-cap", type=int, default=700)
     ap.add_argument("--scheduled-for", default=None)
     ap.add_argument("--workday-budget", type=int, default=150, help="max Workday requests per run (shared per-IP limit)")
     ap.add_argument("--export", default="apps/web/public/data")

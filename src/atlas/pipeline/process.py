@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -75,11 +76,16 @@ def process(store: Store, p: RawPosting, company_name: str | None, now: datetime
         review.append(cls.reason)
     if not p.description_text:
         review.append("description not retrieved")
+    if txt.signal not in ("citizenship_required",) and re.search(r"\b(?:security|secret|ts/sci|top secret|public trust)\s+clearance\b", p.description_text, re.I):
+        review.append("security clearance mentioned (preferred or unspecified); eligibility for visa holders unclear")
     job = {"relevant": cls.relevant, "countries": ctry, "sponsorship_class": sp.klass, "experience_ok": passes_gate(exp, profile()["max_required_years"]),
            "company_norm": cnorm, "title": p.title, "description": p.description_text, "required_years": exp.required_years_min,
            "tier": cls.tier, "in_verified_24h": fr.in_verified_24h, "latest_possible_at": fr.latest_possible,
            "original_published_at": fr.original_published_at}
     sc = score(job, now)
+    if sc.eligible and any("clearance" in r for r in review):   # unresolved eligibility question: hold out of the eligible feed
+        sc.eligible, sc.priority = False, "ineligible"
+        sc.gate_reasons.append("held for review: security clearance mentioned")
     row = dict(id=job_id, fingerprint=fp, company_key=cnorm, company_name=company, title=p.title, family=cls.family, tier=cls.tier,
                seniority=exp.seniority, countries=Store.j(ctry), location=p.location_raw, arrangement=arrangement(p.location_raw, p.extra.get("workplaceType") or ""),
                employment_type=p.employment_type_raw, description=p.description_text[:20000], required_years=exp.required_years_min,

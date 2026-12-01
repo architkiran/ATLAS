@@ -18,7 +18,11 @@ NEG = [
 ]
 CITIZEN = [r"\bu\.?s\.?\s+citizen(?:ship)?\s+(?:is\s+)?(?:required|only)",
            r"\bu\.?s\.?\s+citizen(?:ship)?\s+or\s+(?:lawful\s+)?permanent\s+residen\w*\s+(?:status\s+)?(?:is\s+)?required",
-           r"must\s+be\s+a\s+u\.?s\.?\s+(?:citizen|person)", r"\bu\.?s\.?\s+persons?\s+only", r"must\s+be\s+a\s+(?:u\.?s\.?\s+)?citizen",
+           r"must\s+be\s+a\s+u\.?s\.?\s+(?:citizen|person)", r"\bu\.?s\.?\s+persons?\s+only",
+           # export-control (ITAR/EAR) eligibility: F-1/OPT holders cannot satisfy these
+           r"must\s+be\s+(?:a\s+)?(?:\(i\)\s*)?u\.?s\.?\s+citizen",
+           r"(?:itar|ear|export\s+(?:control|regulation)s?|export[- ]controlled).{0,200}(?:u\.?s\.?\s+citizens?|u\.?s\.?\s+persons?|lawful,?\s+permanent\s+residen|green\s+card)",
+           r"u\.?s\.?\s+person\s+(?:status\s+)?(?:is\s+)?required", r"must\s+be\s+a\s+(?:u\.?s\.?\s+)?citizen",
            r"(?:active|current|ability to obtain)\s+(?:a\s+)?(?:secret|top secret|ts/sci|security)\s+clearance",
            r"citizenship\s+is\s+required", r"\bitar\b.{0,80}(?:u\.?s\.?\s+person|citizen)", r"canadian citizens? (?:or permanent residents? )?only",
            r"\bsc clearance\b|\bdv clearance\b|\bbaseline clearance\b|\bnv1\b|\bnv2\b"]
