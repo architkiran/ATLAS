@@ -20,7 +20,7 @@ export function Sources({ b }: { b: Bundle }) {
         <div><b>{c.stale_3d}</b><span>Stale (3+ days)</span></div>
       </div>
       <div className="grid2" style={{ marginBottom: 32 }}>
-        <section><h2>Active sources by platform</h2><Bars data={c.by_platform} /></section>
+        <section><h2>Active sources by platform</h2><Bars data={c.active_by_platform ?? {}} /></section>
         <section><h2>Source health</h2><Bars data={c.by_state} /></section>
       </div>
       <h2>Registry</h2>

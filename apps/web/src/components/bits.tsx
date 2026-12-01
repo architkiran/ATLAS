@@ -1,5 +1,5 @@
 import type { Counts, Job, Klass } from "../data";
-import { KLASS, ago } from "../data";
+import { KLASS, ago, isVerified24h } from "../data";
 import { IntervalBar } from "./IntervalBar";
 
 export const K = ({ k }: { k: Klass }) => <span className={`k k-${k}`} title={KLASS[k]} aria-label={`Sponsorship ${k}: ${KLASS[k]}`}>{k}</span>;
@@ -10,7 +10,7 @@ export function JobRow({ job, selected, onSelect }: { job: Job; selected?: boole
       <K k={job.sponsorship_class} />
       <span style={{ minWidth: 0 }}>
         <div className="t">{job.title}</div>
-        <div className="m">{job.company_name} · {job.location ?? "Location not stated"} · {job.in_verified_24h ? "verified, " : ""}{ago(job.original_published_at ?? job.latest_possible_at ?? job.first_observed_at)}</div>
+        <div className="m">{job.company_name} · {job.location ?? "Location not stated"} · {isVerified24h(job) ? "verified, " : ""}{ago(job.original_published_at ?? job.latest_possible_at ?? job.first_observed_at)}</div>
       </span>
       <span className="ibcol"><IntervalBar job={job} /></span>
       <span className="score" title="Rank score (not a hiring probability)">{job.eligible ? Math.round(job.rank_score) : "—"}</span>

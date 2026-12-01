@@ -56,7 +56,8 @@ def score(job: dict, now: datetime) -> Score:
         s.gate_reasons.append("explicit sponsorship restriction or citizenship/clearance requirement")
     if not job["experience_ok"]:
         s.gate_reasons.append("experience requirement above limit or unknown")
-    if job["company_norm"] in {c.lower() for c in p.get("excluded_employers", [])}:
+    from atlas.pipeline.normalize import norm_company
+    if job["company_norm"] in {norm_company(c) for c in p.get("excluded_employers", [])}:
         s.gate_reasons.append("excluded employer")
     s.eligible = not s.gate_reasons
 

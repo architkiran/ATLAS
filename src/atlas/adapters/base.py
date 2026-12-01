@@ -91,6 +91,9 @@ class Adapter(ABC):
 
     def __init__(self, client: httpx.AsyncClient):
         self.client = client
+        # False when the last fetch returned only part of the tenant (page caps, throttling, search-term filtering).
+        # Lifecycle must not close jobs that a partial fetch merely did not return.
+        self.complete = True
 
     @abstractmethod
     def endpoint(self, slug: str) -> str: ...

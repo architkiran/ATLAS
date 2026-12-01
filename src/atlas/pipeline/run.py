@@ -107,9 +107,10 @@ async def acquire(store: Store, client: httpx.AsyncClient, run_id: int, max_sour
     lock = asyncio.Lock()
 
     async def one(src):
-        if time.monotonic() > deadline:
-            return
         async with sem:
+            if time.monotonic() > deadline:   # checked after acquiring a slot, so queued sources don't start late
+                stats["skipped_deadline"] = stats.get("skipped_deadline", 0) + 1
+                return
             started, t0 = now(), time.monotonic()
             stats["sources_attempted"] += 1
             adapter = Workday(client, terms=search_terms()) if src["platform"] == "workday" else ADAPTERS[src["platform"]](client)
@@ -128,6 +129,8 @@ async def acquire(store: Store, client: httpx.AsyncClient, run_id: int, max_sour
                 async with lock:
                     store.x("update sources set consecutive_failures=?, state=?, last_attempt_at=?, last_error=?, next_run_at=? where id=?",
                             (fails, state, iso(started), e.klass.value, iso(now() + backoff), src["id"]))
+                    if state == "retired":   # a tenant that no longer exists has no live listings
+                        store.x("update observations set active=0 where source_id=?", (src["id"],))
                     store.x("insert into source_runs (source_id, pipeline_run_id, started_at, finished_at, ok, error_class, duration_ms) values (?,?,?,?,0,?,?)",
                             (src["id"], run_id, iso(started), iso(now()), e.klass.value, int((time.monotonic() - t0) * 1000)))
                 stats["failures"][e.klass.value] = stats["failures"].get(e.klass.value, 0) + 1
@@ -153,7 +156,11 @@ async def acquire(store: Store, client: httpx.AsyncClient, run_id: int, max_sour
                             add_frontier(store, t.platform, t.slug, None, f"job_description:{src['id']}", 0.6)
                 # lifecycle: postings no longer returned by a successful fetch are inactive; jobs with no active observation close
                 ph = ",".join("?" * len(seen_ids)) or "''"
-                store.x(f"update observations set active=0 where source_id=? and external_id not in ({ph})", (src["id"], *seen_ids))
+                if adapter.complete:
+                    store.x(f"update observations set active=0 where source_id=? and external_id not in ({ph})", (src["id"], *seen_ids))
+                else:   # partial fetch: only listings unseen for 7 days are treated as gone
+                    store.x(f"update observations set active=0 where source_id=? and external_id not in ({ph}) and last_seen_at < ?",
+                            (src["id"], *seen_ids, iso(now() - timedelta(days=7))))
                 rel = store.q("select count(*) c from jobs j join observations o on o.job_id=j.id where o.source_id=? and o.active=1 and j.family is not null", (src["id"],))[0]["c"]
                 hours = 4 if rel >= 3 else 12 if rel >= 1 else 72   # adaptive cadence by unique relevant yield
                 store.x("""update sources set consecutive_failures=0, state='active', last_attempt_at=?, last_success_at=?, last_error=null,
@@ -205,7 +212,7 @@ async def main(args) -> dict:
         if args.mode in ("full", "datasets"):
             from atlas.sponsorship.datasets import H, refresh
             with httpx.Client(headers=H, follow_redirects=True, timeout=60) as sync:
-                await asyncio.to_thread(refresh, store, sync, log)
+                refresh(store, sync, log)   # same thread: the SQLite connection is thread-bound
         if args.mode in ("full", "discover"):
             await discover(store, client, log)
         if args.mode in ("full", "discover", "validate"):

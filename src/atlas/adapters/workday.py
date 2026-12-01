@@ -126,6 +126,7 @@ class Workday(Adapter):
     async def fetch(self, slug, source_id=None):
         seen, out = set(), []
         sid = source_id or f"{self.platform}:{slug}"
+        self.complete = False   # search-term filtered and page-capped: never a full listing
         for term in self.terms:
             for page in range(self.MAX_PAGES_PER_TERM):
                 body = {"appliedFacets": {}, "limit": self.PAGE, "offset": page * self.PAGE, "searchText": term}

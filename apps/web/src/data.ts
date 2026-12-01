@@ -20,7 +20,7 @@ export interface Source { id: string; platform: string; slug: string; company_na
   next_run_at: string | null; last_error: string | null; jobs_seen: number; relevant_jobs: number; created_at: string }
 export type Counts = Record<string, number>;
 export interface Coverage { generated_at: string;
-  sources: { registered: number; by_state: Counts; by_platform: Counts; by_method: Counts; never_succeeded: number; stale_3d: number };
+  sources: { registered: number; by_state: Counts; by_platform: Counts; active_by_platform?: Counts; by_method: Counts; never_succeeded: number; stale_3d: number };
   frontier: { by_status: Counts; by_platform: Counts };
   jobs: { relevant_open: number; eligible: number; verified_24h: number; eligible_verified_24h: number; unverified_new: number; needs_review: number;
     by_country: Counts; by_family: Counts; by_sponsorship: Counts; by_freshness: Counts; eligible_by_sponsorship: Counts; timestamp_verified_rate: number; duplicates_merged: number };
@@ -29,11 +29,38 @@ export interface PipelineRun { id: number; kind: string; scheduled_for: string |
 export interface SourceRun { id: number; source_id: string; pipeline_run_id: number; started_at: string; finished_at: string; ok: number; error_class: string | null; jobs_fetched: number | null; jobs_relevant: number | null; jobs_new: number | null; duration_ms: number }
 export interface Bundle { jobs: Job[]; sources: Source[]; coverage: Coverage; runs: { pipeline: PipelineRun[]; source_runs: SourceRun[] } }
 
-async function get<T>(name: string): Promise<T> {
-  const r = await fetch(DATA_URL + name, { cache: "no-cache" });
-  if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
-  return r.json();
+// Encrypted exports: {v, kdf, iter, salt, iv, ct}. AES-256-GCM with a PBKDF2-SHA256 key, decrypted only in this browser.
+const KEY_STORE = "atlas.key";
+let passphrase: string | null = (() => { try { return localStorage.getItem(KEY_STORE); } catch { return null; } })();
+let encrypted: boolean | null = null;
+export class LockedError extends Error {}
+const b64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function decrypt(env: { iter: number; salt: string; iv: string; ct: string }, pass: string): Promise<string> {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(env.salt), iterations: env.iter }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(env.iv) }, key, b64(env.ct)));
 }
+export function unlock(pass: string, remember: boolean) { passphrase = pass; descCache = null; try { if (remember) localStorage.setItem(KEY_STORE, pass); } catch { /* ignore */ } }
+export function lock() { passphrase = null; try { localStorage.removeItem(KEY_STORE); } catch { /* ignore */ } }
+async function get<T>(name: string): Promise<T> {
+  if (encrypted === null) {
+    const m = await fetch(DATA_URL + "meta.json", { cache: "no-cache" });
+    encrypted = m.ok ? Boolean((await m.json()).encrypted) : false;
+  }
+  if (!encrypted) {
+    const r = await fetch(DATA_URL + name, { cache: "no-cache" });
+    if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+    return r.json();
+  }
+  if (!passphrase) throw new LockedError("locked");
+  const r = await fetch(DATA_URL + name + ".enc", { cache: "no-cache" });
+  if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+  try { return JSON.parse(await decrypt(await r.json(), passphrase)); } catch { lock(); throw new LockedError("wrong passphrase"); }
+}
+// Links come from untrusted job data: only http(s) URLs are rendered as links.
+export const safeUrl = (u: string | null | undefined) => { try { const x = new URL(u ?? ""); return x.protocol === "https:" || x.protocol === "http:" ? x.href : undefined; } catch { return undefined; } };
+// The 24h window is evaluated against the viewer's clock, not frozen at export time.
+export const isVerified24h = (j: Job) => !!j.original_published_at && j.freshness_class === "verified_original" && Date.now() - new Date(j.original_published_at).getTime() <= 864e5;
 export async function loadBundle(): Promise<Bundle> {
   const [jobs, sources, coverage, runs] = await Promise.all([get<Job[]>("jobs.json"), get<Source[]>("sources.json"), get<Coverage>("coverage.json"), get<Bundle["runs"]>("runs.json")]);
   return { jobs, sources, coverage, runs };

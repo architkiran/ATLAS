@@ -27,7 +27,7 @@ create table if not exists jobs (
   description text, required_years real, preferred_years real, masters_sub int default 0,
   canonical_url text not null, apply_url text not null, requisition_id text,
   original_published_at text, freshness_class text, freshness_reason text, earliest_possible_at text, latest_possible_at text,
-  in_verified_24h int default 0, in_unverified_new int default 0,
+  in_verified_24h int default 0, in_unverified_new int default 0, reposted int default 0,
   first_observed_at text not null, last_observed_at text not null, status text not null default 'open',
   sponsorship_class text not null default 'D', sponsorship_signal text, sponsorship_excerpt text,
   experience_evidence text, needs_review int default 0, review_reasons text default '[]', eligible int default 0, gate_reasons text default '[]',
@@ -51,6 +51,9 @@ class Store:
         self.db = sqlite3.connect(str(path))
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        cols = {r[1] for r in self.db.execute("pragma table_info(jobs)")}
+        if "reposted" not in cols:   # forward migration for existing state files
+            self.db.execute("alter table jobs add column reposted int default 0")
 
     def q(self, sql: str, args: tuple | dict = ()):
         return self.db.execute(sql, args).fetchall()

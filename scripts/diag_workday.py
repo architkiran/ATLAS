@@ -1,4 +1,6 @@
-import httpx, json
+
+import httpx
+
 for slug in ["micron|wd1|External", "gehc|wd5|GEHC_ExternalSite", "blackstone|wd1|bx_external_site"]:
     t, wd, site = slug.split("|")
     url = f"https://{t}.{wd}.myworkdayjobs.com/wday/cxs/{t}/{site}/jobs"

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Bundle, Job } from "../data";
-import { COUNTRY, FAMILY } from "../data";
+import { COUNTRY, FAMILY, isVerified24h } from "../data";
 import { JobRow } from "../components/bits";
 import { JobDetail } from "../components/JobDetail";
 import { go } from "../router";
@@ -18,7 +18,7 @@ export function Opportunities({ b, id, preset }: { b: Bundle; id?: string; prese
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
     const xs = b.jobs.filter(j =>
-      (feed === "all" || (feed === "eligible" && j.eligible) || (feed === "verified24" && j.in_verified_24h) || (feed === "unverified" && j.in_unverified_new)) &&
+      (feed === "all" || (feed === "eligible" && j.eligible) || (feed === "verified24" && isVerified24h(j)) || (feed === "unverified" && j.in_unverified_new)) &&
       (country === "all" || j.countries.includes(country)) && (family === "all" || j.family === family) &&
       (spons === "all" || (spons === "AB" ? "AB".includes(j.sponsorship_class) : j.sponsorship_class === spons)) &&
       (!t || `${j.title} ${j.company_name} ${j.location}`.toLowerCase().includes(t)));

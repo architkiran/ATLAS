@@ -13,9 +13,7 @@ def norm_company(name: str) -> str:
 
 def norm_title(t: str) -> str:
     s = (t or "").lower()
-    s = re.sub(r"\(.*?\)|\[.*?\]", " ", s)
-    s = re.sub(r"\b(i|1)\b", "i", s)
-    s = re.sub(r"\s*[-–|,/]\s*(remote|hybrid|onsite|on-site|\w+, \w\w)$", "", s)
+    s = re.sub(r"\b(i|1)\b", "i", s)   # qualifiers like "(Marketing)" or "- Remote" are kept: they can distinguish vacancies
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
 

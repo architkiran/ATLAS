@@ -11,7 +11,7 @@ RANGE = re.compile(rf"{NUM}\s*(?:\+|plus)?\s*(?:-|–|to)\s*{NUM}\s*\+?\s*(?:yea
 PLUS = re.compile(rf"{NUM}\s*\+\s*(?:years?|yrs?)", re.I)
 PLAIN = re.compile(rf"(?:at least|minimum(?: of)?|min\.?|over|more than)?\s*{NUM}\s*(?:years?|yrs?)(?:'|’)?\s*(?:of\s+)?(?:relevant\s+|professional\s+|work\s+|industry\s+|hands[- ]on\s+)*(?:experience|exp)", re.I)
 PREF = re.compile(r"\b(prefer(?:red)?|nice to have|a plus|bonus|desirable|ideally|advantageous)\b", re.I)
-MASTERS_SUB = re.compile(r"(master'?s|ms|m\.s\.|graduate degree).{0,60}(?:in lieu|substitut|counts? (?:as|for)|equivalent|can replace)|(?:in lieu|substitut|equivalent).{0,60}(master'?s)", re.I)
+MASTERS_SUB = re.compile(r"\b(?:master'?s(?: degree)?|m\.?s\.?|graduate degree)\b.{0,60}\b(?:in lieu of|substitut\w*|counts? (?:as|for)|may replace|can replace)\b|\b(?:in lieu of|substitut\w*)\b.{0,40}\b(?:with|by) (?:a )?(?:master'?s|graduate degree)\b", re.I)
 NO_EXP = re.compile(r"\b(no (?:prior |previous )?(?:work )?experience (?:required|necessary)|0\s*(?:-|to)\s*\d\s*years|recent graduates? (?:welcome|encouraged))\b", re.I)
 
 
@@ -52,17 +52,20 @@ def extract(title: str, description: str) -> ExperienceResult:
     req: list[float] = []
     pref: list[float] = []
     for s, in_pref in _sentences(description):
-        nums: list[float] = []
-        m = RANGE.search(s)
-        if m:
-            nums.append(float(m.group(1)))      # lower bound is the requirement
-        else:
-            nums += [float(x) for x in PLUS.findall(s)]
-            nums += [float(x) for x in PLAIN.findall(s)]
-        if not nums:
-            continue
-        r.evidence.append(s[:240])
-        (pref if (in_pref or PREF.search(s)) else req).extend(nums)
+        found = False
+        for clause in re.split(r"[,;]\s+|\s+(?:and|while)\s+(?=\w+ (?:experience|skills))", s):   # "a plus" applies to its own clause only
+            nums: list[float] = []
+            m = RANGE.search(clause)
+            if m:
+                nums.append(float(m.group(1)))      # lower bound is the requirement
+            else:
+                nums += [float(x) for x in PLUS.findall(clause)]
+                nums += [float(x) for x in PLAIN.findall(clause)]
+            if nums:
+                found = True
+                (pref if (in_pref or PREF.search(clause)) else req).extend(nums)
+        if found:
+            r.evidence.append(s[:240])
     if req:
         r.required_years_min = max(req)
     if pref:

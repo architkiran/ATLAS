@@ -19,7 +19,10 @@ def test_countries(loc, exp):
  ("Candidates must have an active Secret clearance.", "citizenship_required"),
  ("Visa sponsorship is available for this role.", "explicit_yes"),
  ("We will sponsor H-1B visas for qualified candidates.", "explicit_yes"),
- ("OPT candidates are welcome to apply.", "explicit_yes"),
+ ("OPT candidates are welcome to apply.", "opt_welcome"),
+ ("We are unable to sponsor at this time.", "explicit_no"),
+ ("We do not offer H-1B sponsorship.", "explicit_no"),
+ ("U.S. citizenship or permanent residency is required.", "citizenship_required"),
  ("Great team, SQL and Python.", "none"),
  ("Visa sponsorship is available. Note: we do not sponsor visas for contractors.", "conflicting"),
 ])

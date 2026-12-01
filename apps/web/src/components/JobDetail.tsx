@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Job } from "../data";
-import { COUNTRY, FAMILY, FRESH, KLASS, fmtTime, loadDescriptions } from "../data";
+import { COUNTRY, FAMILY, FRESH, KLASS, fmtTime, loadDescriptions, safeUrl } from "../data";
 import { useTracker, STAGES } from "../tracker";
 import { IntervalBar } from "./IntervalBar";
 import { K } from "./bits";
@@ -19,7 +19,7 @@ export function JobDetail({ job }: { job: Job }) {
         <div className="sub">{job.location ?? "Location not stated"}{job.arrangement ? ` · ${job.arrangement}` : ""}{job.employment_type ? ` · ${job.employment_type}` : ""}</div>
       </div>
       <div style={{ display: "flex", gap: 8, margin: "16px 0", flexWrap: "wrap", alignItems: "center" }}>
-        <a className="btn primary" href={job.apply_url} target="_blank" rel="noopener noreferrer">Open application page</a>
+        {safeUrl(job.apply_url) ? <a className="btn primary" href={safeUrl(job.apply_url)} target="_blank" rel="noopener noreferrer">Open application page</a> : <span className="warn">Application link failed validation</span>}
         <select aria-label="Tracking stage" value={app?.stage ?? ""} onChange={e => set(job, e.target.value || null)}>
           <option value="">Not tracked</option>{STAGES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
@@ -39,7 +39,7 @@ export function JobDetail({ job }: { job: Job }) {
       <div className={`claim ${sp === "A" ? "ok" : sp === "E" ? "bad" : "unk"}`}>
         <b><K k={sp} /> {KLASS[sp]}</b>
         <q>{job.sponsorship_signal}</q>
-        {job.sponsorship_excerpt.map((e, i) => <q key={i}>{e.type === "posting_text" ? `From the posting: “${e.excerpt}”` : `${e.dataset}: ${e.employer_name}`}</q>)}
+        {job.sponsorship_excerpt.map((e, i) => <q key={i}>{e.type === "posting_text" ? `From the posting: “${e.excerpt}”${(e as { note?: string }).note ? ` (${(e as { note?: string }).note})` : ""}` : `${e.dataset}: name match with “${e.employer_name}”`}</q>)}
         {sp !== "A" && sp !== "E" && <q>Employer-level evidence never confirms sponsorship for a specific role. Visa approval is never guaranteed.</q>}
       </div>
       <div className={`claim ${job.required_years !== null && job.required_years <= 2 ? "ok" : "unk"}`}>
@@ -62,7 +62,7 @@ export function JobDetail({ job }: { job: Job }) {
 
       <h2>Sources</h2>
       <table className="t"><thead><tr><th>Source</th><th>Dates reported</th><th>First seen</th><th>Status</th></tr></thead><tbody>
-        {job.observations.map(o => <tr key={o.source_id}><td><a href={o.url} target="_blank" rel="noopener noreferrer">{o.source_id}</a></td>
+        {job.observations.map(o => <tr key={o.source_id}><td>{safeUrl(o.url) ? <a href={safeUrl(o.url)} target="_blank" rel="noopener noreferrer">{o.source_id}</a> : o.source_id}</td>
           <td>{o.raw_dates.map(d => `${d.name} (${d.semantics.replace(/_/g, " ")})`).join("; ") || "none"}</td><td>{fmtTime(o.first_seen_at)}</td><td>{o.active ? "listed" : "no longer listed"}</td></tr>)}
       </tbody></table>
 

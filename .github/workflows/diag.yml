@@ -4,8 +4,11 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env: { SCRIPT: "${{ github.event.inputs.script }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q httpx && python "${{ github.event.inputs.script }}"
+      - run: |
+          [[ "$SCRIPT" =~ ^scripts/diag_[a-z_]+\.py$ ]] || { echo "::error::only scripts/diag_*.py may run"; exit 1; }
+          pip install -q httpx && python "$SCRIPT"

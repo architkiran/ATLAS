@@ -1,4 +1,7 @@
-import re, httpx
+import re
+
+import httpx
+
 H = {"User-Agent": "ATLAS-personal-research/0.1 (private, non-commercial)"}
 pages = {
  "uk": "https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers",

@@ -52,3 +52,19 @@ def test_reassess_applies_new_rules(tmp_path, monkeypatch):
     st.x("update jobs set family='graduate_programs', updated_at=?", ((NOW - timedelta(days=1)).isoformat(),)); st.commit()
     log = {}; reassess(st, NOW.isoformat(), log)
     assert log["reassessed"] == 1 and st.q("select family from jobs")[0]["family"] is None
+
+def test_reviewer_regressions(tmp_path):
+    st = Store(tmp_path / "t.db")
+    # qualifiers distinguish vacancies
+    a, _ = process(st, post("1", "Data Analyst (Marketing)", "x"), None, NOW)
+    b, _ = process(st, post("2", "Data Analyst (Finance)", "x"), None, NOW)
+    assert a != b
+    # two listings from the same source never merge
+    c, _ = process(st, post("3", "BI Analyst", "x"), None, NOW)
+    d, _ = process(st, post("4", "BI Analyst", "x"), None, NOW)
+    assert c != d
+    # an older original on one source plus a fresh date on another is not "verified 24h"
+    old, _ = process(st, post("5", "Reporting Analyst", "x", pub=NOW - timedelta(days=40)), None, NOW)
+    new, _ = process(st, post("6", "Reporting Analyst", "x", src="smartrecruiters:acme", pub=NOW - timedelta(hours=1)), None, NOW)
+    row = dict(st.q("select * from jobs where id=?", (new,))[0])
+    assert old == new and not row["in_verified_24h"]

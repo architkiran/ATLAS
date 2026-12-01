@@ -49,3 +49,11 @@ def test_strip_html_keeps_blocks():
     out = strip_html("<h3>Preferred</h3><ul><li>4 years of experience</li></ul><p>Basic</p><ul><li>1 year of experience</li></ul>")
     r = t("Analyst", out)
     assert "\n" in out and r.preferred_years == 4
+
+def test_systems_is_not_a_masters_degree():
+    r = t("Data Analyst", "BS in Information Systems or equivalent. 4+ years of experience.")
+    assert not r.masters_substitution and not passes_gate(r)
+
+def test_a_plus_applies_to_its_own_clause():
+    r = t("Data Analyst", "Bachelor's with 5+ years of experience, Tableau experience a plus. 1+ years of SQL.")
+    assert r.required_years_min == 5 and not passes_gate(r)

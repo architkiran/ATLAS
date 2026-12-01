@@ -7,37 +7,50 @@ on:
     - cron: "3 1 * * *"
   workflow_dispatch:
     inputs:
-      minutes: { description: "wall-clock budget", default: "15" }
+      minutes: { description: "wall-clock budget (minutes)", default: "15" }
 concurrency: { group: pipeline, cancel-in-progress: false }   # overlap lock
 permissions: { contents: write }
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      ATLAS_DATA_KEY: ${{ secrets.ATLAS_DATA_KEY }}
+      PROFILE: ${{ secrets.ATLAS_PROFILE_YAML }}
+      MINUTES: ${{ github.event.inputs.minutes || '15' }}
+      SCHEDULE: ${{ github.event.schedule || 'manual' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -e .
+      - name: Privacy guard
+        run: |
+          if [ -n "$PROFILE" ] && [ -z "$ATLAS_DATA_KEY" ]; then
+            echo "::error::ATLAS_PROFILE_YAML is set but ATLAS_DATA_KEY is not. Refusing to publish profile-derived data unencrypted."; exit 1
+          fi
+          if [ -n "$PROFILE" ]; then printf '%s' "$PROFILE" > config/profile.yaml; fi
+          case "$MINUTES" in ''|*[!0-9.]*) echo "::error::minutes must be a number"; exit 1;; esac
       - name: Restore state from data branch
         run: |
           mkdir -p data
           if git fetch --depth 1 origin data; then
-            git show FETCH_HEAD:atlas.db > data/atlas.db
+            if git cat-file -e FETCH_HEAD:atlas.db.enc 2>/dev/null; then
+              git show FETCH_HEAD:atlas.db.enc > /tmp/atlas.db.enc && python -m atlas.crypto dec /tmp/atlas.db.enc data/atlas.db
+            elif git cat-file -e FETCH_HEAD:atlas.db 2>/dev/null; then
+              git show FETCH_HEAD:atlas.db > data/atlas.db
+            fi
+            test -s data/atlas.db || { echo "::error::data branch exists but state restore failed"; exit 1; }
             echo "restored state: $(stat -c %s data/atlas.db) bytes"
           else
             echo "::warning::no data branch yet; starting from empty state"
           fi
-      - name: Write private profile
-        env: { PROFILE: "${{ secrets.ATLAS_PROFILE_YAML }}" }
-        run: if [ -n "$PROFILE" ]; then printf '%s' "$PROFILE" > config/profile.yaml; fi
       - name: Run pipeline
-        run: |
-          test -s data/atlas.db || [ "$(git ls-remote --heads origin data | wc -l)" = "0" ] || { echo "::error::data branch exists but state restore failed"; exit 1; }
-          python -m atlas.pipeline.run --minutes "${{ github.event.inputs.minutes || '15' }}" --scheduled-for "${{ github.event.schedule || 'manual' }}" --workday-budget 40
+        run: python -m atlas.pipeline.run --minutes "$MINUTES" --scheduled-for "$SCHEDULE" --workday-budget 40
       - name: Persist state to data branch
         run: |
-          mkdir -p /tmp/out && cp data/atlas.db /tmp/out/ && cp -r apps/web/public/data /tmp/out/export
+          mkdir -p /tmp/out && cp -r apps/web/public/data /tmp/out/export
+          if [ -n "$ATLAS_DATA_KEY" ]; then python -m atlas.crypto enc data/atlas.db /tmp/out/atlas.db.enc; else cp data/atlas.db /tmp/out/; fi
           cd /tmp/out && git init -q && git checkout -q -b data
           git -c user.name=atlas-bot -c user.email=atlas-bot@users.noreply.github.com add -A
           git -c user.name=atlas-bot -c user.email=atlas-bot@users.noreply.github.com commit -qm "state: $(date -u +%FT%TZ)"

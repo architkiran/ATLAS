@@ -26,11 +26,12 @@ def decide(text: TextSponsorship, countries: list[str], register_hits: list[dict
         return SponsorDecision("A", "posting explicitly offers sponsorship", [{"type": "posting_text", "excerpt": text.excerpt}])
     if text.signal == "conflicting":
         return SponsorDecision("D", "posting contains conflicting sponsorship statements", [{"type": "posting_text", "excerpt": text.excerpt}], True)
+    note = [{"type": "posting_text", "excerpt": text.excerpt, "note": "OPT/CPT eligibility stated; this is not a sponsorship offer"}] if text.signal == "opt_welcome" else []
     strong = [h for h in register_hits if h["country"] in countries and h["dataset"] in STRONG.get(h["country"], set())]
     if strong:
         return SponsorDecision("B", "employer name matches a current official sponsorship record in the job country; legal entity and role not confirmed",
-                               [{"type": "register", **h, "detail": json.loads(h["detail"] or "{}")} for h in strong])
+                               note + [{"type": "register", **h, "detail": json.loads(h["detail"] or "{}")} for h in strong])
     hist = [h for h in register_hits if h["country"] in countries and h["dataset"] in HISTORICAL.get(h["country"], set())]
     if hist:
-        return SponsorDecision("C", "employer has historical sponsorship records only", [{"type": "register", **h} for h in hist])
-    return SponsorDecision("D", "no sponsorship evidence found", [])
+        return SponsorDecision("C", "employer has historical sponsorship records only", note + [{"type": "register", **h} for h in hist])
+    return SponsorDecision("D", "no sponsorship evidence found", note)

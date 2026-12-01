@@ -81,6 +81,7 @@ class SmartRecruiters(Adapter):
     async def fetch(self, slug, source_id=None):
         from atlas.adapters.base import AdapterError, ErrorClass, classify
         out, offset = [], 0
+        self.complete = False
         for _ in range(self.MAX_PAGES):
             try:
                 r = await self.client.get(self.endpoint(slug) + f"&offset={offset}", timeout=30)
@@ -95,6 +96,7 @@ class SmartRecruiters(Adapter):
             out += page
             offset += self.PAGE
             if not page or offset >= int(p.get("totalFound", 0)):
+                self.complete = True
                 break
         return out
 

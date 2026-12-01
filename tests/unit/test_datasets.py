@@ -27,3 +27,7 @@ def test_register_gives_b_only_in_matching_country():
     assert decide(none, ["GB"], hit).klass == "B"
     assert decide(none, ["US"], hit).klass == "D"            # UK licence says nothing about a US role
     assert decide(TextSponsorship("explicit_no", "x"), ["GB"], hit).klass == "E"   # role restriction overrides
+
+def test_opt_welcome_is_not_sponsorship():
+    from atlas.sponsorship.text import analyze
+    assert decide(analyze("STEM OPT candidates are welcome."), ["US"], []).klass == "D"

@@ -3,10 +3,12 @@ profile or application data. Every number here is computed from the store; nothi
 from __future__ import annotations
 
 import json
+import os
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+from atlas.crypto import encrypt
 from atlas.db.store import Store
 
 JOB_COLS = ["id", "company_name", "title", "family", "tier", "seniority", "countries", "location", "arrangement", "employment_type",
@@ -59,7 +61,8 @@ def export(store: Store, out_dir: str) -> dict:
     coverage = {
         "generated_at": gen,
         "sources": {"registered": len(sources), "by_state": Counter(s["state"] for s in sources),
-                    "by_platform": Counter(s["platform"] for s in sources), "by_method": Counter(s["discovery_method"] for s in sources),
+                    "by_platform": Counter(s["platform"] for s in sources),
+                    "active_by_platform": Counter(s["platform"] for s in sources if s["state"] == "active"), "by_method": Counter(s["discovery_method"] for s in sources),
                     "never_succeeded": sum(1 for s in sources if not s["last_success_at"]), "stale_3d": len(stale)},
         "frontier": {"by_status": frontier, "by_platform": {f"{p}|{st}": c for (p, st), c in frontier_by_platform.items()}},
         "jobs": {"relevant_open": len(jobs), "eligible": len(elig), "verified_24h": sum(j["in_verified_24h"] for j in jobs),
@@ -72,8 +75,16 @@ def export(store: Store, out_dir: str) -> dict:
                  "duplicates_merged": sum(1 for j in jobs if len({o["source_id"] for o in j["observations"]}) > 1)},
         "relevant_jobs_by_platform": by_source, "top2_platform_share": round(top2, 3),
     }
+    key = os.environ.get("ATLAS_DATA_KEY")
     files = {"jobs.json": jobs, "descriptions.json": descs, "sources.json": sources, "coverage.json": coverage,
              "runs.json": {"pipeline": runs, "source_runs": src_runs}, "meta.json": {"generated_at": gen, "jobs": len(jobs)}}
     for name, data in files.items():
-        (out / name).write_text(json.dumps(data, default=str, separators=(",", ":")))
+        raw = json.dumps(data, default=str, separators=(",", ":")).encode()
+        if key:
+            (out / (name + ".enc")).write_bytes(encrypt(raw, key))
+            (out / name).unlink(missing_ok=True)
+        else:
+            (out / name).write_bytes(raw)
+    # meta.json stays readable so the app knows whether to ask for the passphrase; it holds no data
+    (out / "meta.json").write_text(json.dumps({"encrypted": bool(key), "format": 1}))
     return coverage

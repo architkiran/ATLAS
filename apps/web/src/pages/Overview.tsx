@@ -1,5 +1,5 @@
 import type { Bundle } from "../data";
-import { COUNTRY, FAMILY, KLASS, ago, fmtTime } from "../data";
+import { COUNTRY, FAMILY, KLASS, ago, fmtTime, isVerified24h } from "../data";
 import { Bars, JobRow } from "../components/bits";
 import { go } from "../router";
 
@@ -16,7 +16,7 @@ export function Overview({ b }: { b: Bundle }) {
         <span className="sub">Last successful run {last ? `${fmtTime(last.finished_at)} ET (${ago(last.finished_at)})` : "none yet"}</span>
       </div>
       <div className="legend" aria-label="Measured counts">
-        <div><b>{j.eligible_verified_24h}</b><span>Eligible, verified posted in last 24h</span></div>
+        <div><b>{b.jobs.filter(x => x.eligible && isVerified24h(x)).length}</b><span>Eligible, verified posted in last 24h</span></div>
         <div><b>{j.eligible_by_sponsorship.A ?? 0} / {j.eligible_by_sponsorship.B ?? 0}</b><span>Eligible with sponsorship A / B</span></div>
         <div><b>{j.unverified_new}</b><span>New, posting time unverified</span></div>
         <div><b>{j.eligible}</b><span>Eligible open roles</span></div>
