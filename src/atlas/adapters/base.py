@@ -31,7 +31,7 @@ class AdapterError(Exception):
         self.klass = klass
 
 
-MAX_BYTES = 25 * 1024 * 1024
+MAX_BYTES = 80 * 1024 * 1024  # large Greenhouse boards with content=true exceed 25 MB
 
 
 def classify(resp: httpx.Response) -> None:
@@ -45,6 +45,14 @@ def classify(resp: httpx.Response) -> None:
         raise AdapterError(ErrorClass.SERVER, str(resp.status_code))
     if len(resp.content) > MAX_BYTES:
         raise AdapterError(ErrorClass.OVERSIZED, "")
+
+
+def probe_result(status: int) -> str:
+    if status == 200:
+        return "ok"
+    if status in (404, 410, 422):
+        return "absent"
+    return "retry"
 
 
 def strip_html(html: str) -> str:
@@ -84,13 +92,14 @@ class Adapter(ABC):
     @abstractmethod
     def parse(self, payload, slug: str, source_id: str, now: datetime) -> list[RawPosting]: ...
 
-    async def probe(self, slug: str) -> bool:
-        """Capability detection: does this tenant exist on this platform?"""
+    async def probe(self, slug: str) -> str:
+        """Capability detection. Returns 'ok' (tenant exists), 'absent' (404/410/422), or 'retry' (throttled, server or
+        network error). Only 'absent' may reject a candidate; a throttled probe is never evidence a tenant is missing."""
         try:
             r = await self.client.get(self.endpoint(slug), headers={"User-Agent": USER_AGENT})
-            return r.status_code == 200
         except httpx.HTTPError:
-            return False
+            return "retry"
+        return probe_result(r.status_code)
 
     async def fetch(self, slug: str, source_id: str | None = None) -> list[RawPosting]:
         try:

@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 from datetime import datetime, timedelta, timezone
 
-from atlas.adapters.base import USER_AGENT, Adapter, AdapterError, ErrorClass, classify, strip_html
+from atlas.adapters.base import USER_AGENT, Adapter, AdapterError, ErrorClass, classify, probe_result, strip_html
 from atlas.contracts.models import DateField, RawPosting
 from atlas.contracts.models import TimestampSemantics as S
 
@@ -31,12 +32,48 @@ def relative_interval(text: str | None, now: datetime) -> tuple[datetime, dateti
     return None
 
 
+class WorkdayLane:
+    """Workday's shared front end rate-limits per client IP across ALL tenants (measured 2026-12-01: HTTP 429 after ~3
+    rapid requests). So every Workday request in the process goes through one serialized lane with a minimum interval,
+    a per-run request budget, and a run-wide stop once the platform throttles us. No evasion, no IP rotation."""
+    interval = 3.0
+    budget = 150
+    lock: asyncio.Lock | None = None
+    last = 0.0
+    used = 0
+    stopped_until = 0.0
+
+    @classmethod
+    def reset(cls, budget: int = 150, interval: float = 3.0):
+        cls.budget, cls.interval, cls.used, cls.last, cls.stopped_until, cls.lock = budget, interval, 0, 0.0, 0.0, None
+
+    @classmethod
+    async def request(cls, client, method: str, url: str, **kw):
+        if cls.lock is None:
+            cls.lock = asyncio.Lock()
+        async with cls.lock:
+            if time.monotonic() < cls.stopped_until or cls.used >= cls.budget:
+                raise AdapterError(ErrorClass.RATE_LIMITED, "workday lane closed for this run")
+            wait = cls.last + cls.interval - time.monotonic()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            cls.used += 1
+            try:
+                r = await client.request(method, url, **kw)
+            finally:
+                cls.last = time.monotonic()
+            if r.status_code == 429:
+                ra = r.headers.get("retry-after", "")
+                cls.stopped_until = time.monotonic() + (float(ra) if ra.isdigit() else 3600)
+            return r
+
+
 class Workday(Adapter):
     platform = "workday"
     date_semantics = {"postedOn": S.UNKNOWN, "startDate": S.UNKNOWN}
     PAGE = 20
-    MAX_PAGES_PER_TERM = 5
-    DELAY = 0.4
+    MAX_PAGES_PER_TERM = 3
+    DELAY = 0  # pacing is done by WorkdayLane
 
     def __init__(self, client, terms: list[str] | None = None):
         super().__init__(client)
@@ -57,11 +94,15 @@ class Workday(Adapter):
 
     async def probe(self, slug):
         try:
-            r = await self.client.post(self.endpoint(slug), json={"appliedFacets": {}, "limit": 1, "offset": 0, "searchText": ""},
-                                       headers={"User-Agent": USER_AGENT, "Accept": "application/json"}, timeout=20)
-            return r.status_code == 200 and "jobPostings" in r.text
+            r = await WorkdayLane.request(self.client, "POST", self.endpoint(slug), timeout=20,
+                                          json={"appliedFacets": {}, "limit": 1, "offset": 0, "searchText": ""},
+                                          headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+        except AdapterError:
+            return "retry"
         except Exception:  # noqa: BLE001
-            return False
+            return "retry"
+        res = probe_result(r.status_code)
+        return "ok" if res == "ok" and "jobPostings" in r.text else ("retry" if res == "ok" else res)
 
     def parse(self, p, slug, sid, now):
         host, _ = self.base(slug)
@@ -89,8 +130,12 @@ class Workday(Adapter):
             for page in range(self.MAX_PAGES_PER_TERM):
                 body = {"appliedFacets": {}, "limit": self.PAGE, "offset": page * self.PAGE, "searchText": term}
                 try:
-                    r = await self.client.post(self.endpoint(slug), json=body, timeout=30,
-                                               headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+                    r = await WorkdayLane.request(self.client, "POST", self.endpoint(slug), json=body, timeout=30,
+                                                  headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+                except AdapterError:
+                    if out:
+                        return out  # partial results are still real; the rest is fetched next run
+                    raise
                 except Exception as e:  # noqa: BLE001
                     raise AdapterError(ErrorClass.NETWORK, str(e)) from e
                 if r.status_code == 422:  # unknown site path
@@ -112,7 +157,8 @@ class Workday(Adapter):
     async def hydrate(self, posting: RawPosting) -> RawPosting:
         """Detail call for a relevance-passing posting: description, req id, startDate (date only)."""
         host, path = self.base(posting.source_id.split(":", 1)[1])
-        r = await self.client.get(f"{host}{path}{posting.extra['externalPath']}", headers={"User-Agent": USER_AGENT, "Accept": "application/json"}, timeout=30)
+        r = await WorkdayLane.request(self.client, "GET", f"{host}{path}{posting.extra['externalPath']}",
+                                      headers={"User-Agent": USER_AGENT, "Accept": "application/json"}, timeout=30)
         classify(r)
         info = r.json().get("jobPostingInfo", {})
         posting.description_text = strip_html(info.get("jobDescription", ""))

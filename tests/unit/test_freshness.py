@@ -29,8 +29,12 @@ def test_previously_seen_job_not_new():
     r = assess([], NOW - timedelta(hours=2), NOW, prior_observed=True)
     assert not r.in_unverified_new_feed
 
-def test_repost_detected():
+def test_later_update_is_an_edit_not_repost():
     r = assess([d(NOW - timedelta(days=60), S.ORIGINAL_PUBLISH), d(NOW - timedelta(hours=2), S.LAST_UPDATED)], NOW, NOW)
+    assert r.klass == F.VERIFIED_ORIGINAL and not r.in_verified_24h
+
+def test_observed_repost():
+    r = assess([d(NOW - timedelta(hours=2), S.ORIGINAL_PUBLISH)], NOW, NOW, reposted=True)
     assert r.klass == F.REPOSTED and not r.in_verified_24h
 
 def test_future_publish_contradictory():

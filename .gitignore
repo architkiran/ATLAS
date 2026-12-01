@@ -18,3 +18,4 @@ ATLAS_MASTER_PROMPT.md
 .atlas_sync.tgz
 data/
 apps/web/public/data/
+*.tsbuildinfo

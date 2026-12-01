@@ -17,7 +17,6 @@ from atlas.contracts.models import DateField, FreshnessClass, TimestampSemantics
 WINDOW = timedelta(hours=24)
 # Source clock skew tolerance: a "published" time slightly in the future is clamped, far future is contradictory.
 FUTURE_TOLERANCE = timedelta(minutes=10)
-REPOST_GAP = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -36,7 +35,7 @@ def _utc(dt: datetime) -> datetime:
 
 
 def assess(dates: list[DateField], first_observed: datetime, now: datetime,
-           prior_observed: bool = False) -> FreshnessResult:
+           prior_observed: bool = False, reposted: bool = False) -> FreshnessResult:
     """prior_observed: True when we had already seen this canonical job before `first_observed`
     within a different cycle (used only to reject 'new' claims on first-seen-only data)."""
     now = _utc(now)
@@ -66,10 +65,11 @@ def assess(dates: list[DateField], first_observed: datetime, now: datetime,
             return FreshnessResult(
                 FreshnessClass.RELIABLE_BOUNDED, None, day_start, min(day_end, now), False, False,
                 "date-only publication: interval known, 24h membership not provable unless full day in window")
-        # Repost: a later update/created gap suggests the posting was refreshed by the source.
-        if upd and max(_utc(d.value) for d in upd) - p > REPOST_GAP and now - p > WINDOW:
+        # A later updated_at is an edit, not a repost. REPOSTED is set by the pipeline only when a closed
+        # vacancy reappears under a new source id (observed republication), never inferred from modification time.
+        if reposted:
             return FreshnessResult(FreshnessClass.REPOSTED, p, p, p, False, False,
-                                   "updated long after original publication")
+                                   "vacancy closed earlier and reappeared under a new listing")
         inside = now - p <= WINDOW
         return FreshnessResult(FreshnessClass.VERIFIED_ORIGINAL, p, p, p, inside, False,
                                "source field documented as original publication")

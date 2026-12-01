@@ -12,7 +12,7 @@ import httpx
 
 from atlas.adapters.base import AdapterError, ErrorClass
 from atlas.adapters.registry import ADAPTERS
-from atlas.adapters.workday import Workday
+from atlas.adapters.workday import Workday, WorkdayLane
 from atlas.db.store import Store
 from atlas.discovery.detect import detect
 from atlas.discovery.seeds import github_seed_urls, urls_in_text
@@ -51,17 +51,30 @@ async def discover(store: Store, client: httpx.AsyncClient, log: dict) -> None:
 
 async def validate(store: Store, client: httpx.AsyncClient, limit: int, log: dict) -> None:
     """Probe queued frontier candidates; only a successful real probe activates a source."""
-    rows = store.q("select * from frontier where status='queued' order by relevance desc, id limit ?", (limit,))
+    # legacy: before 2026-12-01 a throttled probe was recorded as a rejection; give those candidates another chance
+    store.x("update frontier set status='queued', result='requeued: earlier probe was throttled, not absent' where result='probe failed'")
+    # spread the expansion budget across platforms so one slow platform cannot starve the rest
+    per = max(10, limit // max(1, len(ADAPTERS)))
+    rows = []
+    for plat in ADAPTERS:
+        cap = min(per, WorkdayLane.budget // 3) if plat == "workday" else per
+        rows += store.q("select * from frontier where status='queued' and platform=? order by relevance desc, id limit ?", (plat, cap))
     sem, ok = asyncio.Semaphore(8), 0
+    retry = 0
 
     async def one(r):
-        nonlocal ok
+        nonlocal ok, retry
         async with sem:
             a = ADAPTERS[r["platform"]](client)
-            good = await a.probe(r["slug"])
+            res = await a.probe(r["slug"])
         sid = f"{r['platform']}:{r['slug']}"
+        if res == "retry":
+            retry += 1
+            store.x("update frontier set result='probe throttled or errored; will retry', relevance=relevance*0.95 where id=?", (r["id"],))
+            return
+        good = res == "ok"
         store.x("update frontier set status=?, validated_at=?, result=? where id=?",
-                ("validated" if good else "rejected", iso(now()), "probe ok" if good else "probe failed", r["id"]))
+                ("validated" if good else "rejected", iso(now()), "probe ok" if good else "tenant not found (404/410/422)", r["id"]))
         if good:
             ok += 1
             store.x("""insert or ignore into sources (id, platform, slug, company_name, state, discovery_method, discovered_from, priority, next_run_at, created_at)
@@ -70,7 +83,7 @@ async def validate(store: Store, client: httpx.AsyncClient, limit: int, log: dic
 
     await asyncio.gather(*(one(r) for r in rows))
     store.commit()
-    log["validated"], log["validated_ok"] = len(rows), ok
+    log["validated"], log["validated_ok"], log["validate_retry"] = len(rows), ok, retry
 
 
 async def hydrate(adapter, posting):
@@ -103,6 +116,12 @@ async def acquire(store: Store, client: httpx.AsyncClient, run_id: int, max_sour
             try:
                 postings = await adapter.fetch(src["slug"], src["id"])
             except AdapterError as e:
+                if e.klass == ErrorClass.RATE_LIMITED:   # throttling is not the source's fault: back off, don't degrade
+                    async with lock:
+                        store.x("update sources set last_attempt_at=?, last_error=?, next_run_at=? where id=?",
+                                (iso(started), e.klass.value, iso(now() + timedelta(hours=3)), src["id"]))
+                    stats["failures"]["rate_limited"] = stats["failures"].get("rate_limited", 0) + 1
+                    return
                 fails = src["consecutive_failures"] + 1
                 state = "retired" if e.klass == ErrorClass.NOT_FOUND and fails >= 2 else "degraded" if fails >= 3 else src["state"]
                 backoff = timedelta(hours=min(72, 2 ** fails))
@@ -150,6 +169,7 @@ async def acquire(store: Store, client: httpx.AsyncClient, run_id: int, max_sour
     store.x("""update jobs set status='closed' where status='open' and not exists
                (select 1 from observations o where o.job_id = jobs.id and o.active=1)""")
     store.commit()
+    stats["workday_requests"] = WorkdayLane.used
     log.update(stats)
 
 
@@ -159,6 +179,7 @@ async def main(args) -> dict:
     run_id = store.x("insert into pipeline_runs (kind, scheduled_for, started_at) values (?,?,?)", (args.mode, args.scheduled_for, iso(now()))).lastrowid
     store.commit()
     log: dict = {}
+    WorkdayLane.reset(budget=args.workday_budget)
     limits = httpx.Limits(max_connections=20, max_keepalive_connections=10)
     async with httpx.AsyncClient(follow_redirects=True, limits=limits, timeout=30) as client:
         if args.mode in ("full", "discover"):
@@ -184,6 +205,7 @@ def cli():
     ap.add_argument("--validate", type=int, default=300, help="frontier candidates to probe this run (expansion budget)")
     ap.add_argument("--detail-cap", type=int, default=250)
     ap.add_argument("--scheduled-for", default=None)
+    ap.add_argument("--workday-budget", type=int, default=150, help="max Workday requests per run (shared per-IP limit)")
     ap.add_argument("--export", default="apps/web/public/data")
     asyncio.run(main(ap.parse_args()))
 

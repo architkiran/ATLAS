@@ -36,15 +36,16 @@ def process(store: Store, p: RawPosting, company_name: str | None, now: datetime
     obs = store.q("select job_id, first_seen_at from observations where source_id=? and external_id=?", (p.source_id, p.external_id))
     req = p.extra.get("requisition_id")
     fp = fingerprint(company, p.title, p.location_raw, str(req) if req else None)
-    job_id, is_new = None, False
+    job_id, is_new, reposted = None, False, False
     if obs:
         job_id = obs[0]["job_id"]
         first_seen = _dt(obs[0]["first_seen_at"])
     else:
         first_seen = now
-        hit = store.q("select id from jobs where fingerprint=?", (fp,))
+        hit = store.q("select id, status from jobs where fingerprint=?", (fp,))
         if hit:
             job_id = hit[0]["id"]  # same vacancy observed through another source
+            reposted = hit[0]["status"] == "closed"  # it had disappeared everywhere, now back under a new listing
     prior = store.q("select first_observed_at from jobs where id=?", (job_id,)) if job_id else []
     job_first = min(_dt(prior[0]["first_observed_at"]), first_seen) if prior else first_seen
     if not job_id:
@@ -53,7 +54,7 @@ def process(store: Store, p: RawPosting, company_name: str | None, now: datetime
     cls = classify(p.title, p.description_text)
     exp = extract(p.title, p.description_text)
     ctry = countries(p.location_raw) or ([p.extra["country"][:2].upper()] if p.extra.get("country") and len(p.extra["country"]) == 2 else [])
-    fr = assess(p.dates, job_first, now)  # job_first carries prior observations, so re-seen jobs are never "new"
+    fr = assess(p.dates, job_first, now, reposted=reposted)  # job_first carries prior observations, so re-seen jobs are never "new"
     txt = analyze(p.description_text)
     sp = decide(txt, ctry, register_hits(store, cnorm))
     review = list(exp.reasons) if exp.needs_review else []
@@ -75,7 +76,7 @@ def process(store: Store, p: RawPosting, company_name: str | None, now: datetime
                apply_url=p.apply_url, requisition_id=str(req) if req else None, original_published_at=_iso(fr.original_published_at),
                freshness_class=fr.klass.value, freshness_reason=fr.reason, earliest_possible_at=_iso(fr.earliest_possible),
                latest_possible_at=_iso(fr.latest_possible), in_verified_24h=int(fr.in_verified_24h), in_unverified_new=int(fr.in_unverified_new_feed),
-               first_observed_at=_iso(job_first), last_observed_at=_iso(now), sponsorship_class=sp.klass, sponsorship_signal=sp.reason,
+               first_observed_at=_iso(job_first), last_observed_at=_iso(now), status="open", sponsorship_class=sp.klass, sponsorship_signal=sp.reason,
                sponsorship_excerpt=Store.j(sp.evidence), experience_evidence=Store.j(exp.evidence), needs_review=int(bool(review) and cls.relevant),
                review_reasons=Store.j(review), eligible=int(sc.eligible), gate_reasons=Store.j(sc.gate_reasons), match_score=sc.breakdown.get("skills"),
                rank_score=sc.total, priority=sc.priority, score_breakdown=Store.j(sc.breakdown), matched_skills=Store.j(sc.matched),
