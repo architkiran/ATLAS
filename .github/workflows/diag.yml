@@ -1,0 +1,11 @@
+name: diag
+on: { workflow_dispatch: { inputs: { script: { default: "scripts/diag_workday.py" } } } }
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q httpx && python "${{ github.event.inputs.script }}"
