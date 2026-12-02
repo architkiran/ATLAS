@@ -1,0 +1,36 @@
+/* ATLAS tokens: "field instrument". Dark-first slate ground, brass for live/verified signal, semantic sponsorship scale.
+   Display: Bricolage Grotesque. UI: Geist. Documented in docs/architecture/DESIGN.md. */
+:root, [data-theme="dark"] {
+  --bg: #0F1716; --bg-2: #121C1A; --panel: #16211F; --panel-2: #1B2826; --raise: #22312E;
+  --line: #263532; --line-2: #1E2B29; --line-strong: #34463F;
+  --text: #E8EFEC; --text-2: #B3C2BC; --text-3: #7F918B; --text-4: #5C6D67;
+  --brass: #E2B04A; --brass-2: #F3CD7A; --brass-soft: rgba(226, 176, 74, .14); --brass-line: rgba(226, 176, 74, .35);
+  --a: #3CC9AC; --b: #E2B04A; --c: #8FA7B3; --d: #6E7F7A; --e: #E26B52;
+  --a-soft: rgba(60, 201, 172, .13); --b-soft: rgba(226, 176, 74, .13); --c-soft: rgba(143, 167, 179, .13); --d-soft: rgba(110, 127, 122, .14); --e-soft: rgba(226, 107, 82, .13);
+  --ok: #3CC9AC; --warn: #E2B04A; --bad: #E26B52;
+  --shadow-pop: 0 12px 40px rgba(0, 0, 0, .45), 0 0 0 1px var(--line);
+  --scrim: rgba(5, 10, 9, .6);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #F5F7F6; --bg-2: #EEF2F0; --panel: #FFFFFF; --panel-2: #F7F9F8; --raise: #ECF1EF;
+  --line: #DCE3E0; --line-2: #E8EDEB; --line-strong: #C5D0CC;
+  --text: #10201C; --text-2: #3A4C46; --text-3: #66776F; --text-4: #8D9C96;
+  --brass: #A26F0E; --brass-2: #8A5D08; --brass-soft: rgba(162, 111, 14, .1); --brass-line: rgba(162, 111, 14, .35);
+  --a: #117A66; --b: #A26F0E; --c: #4F6B78; --d: #75847F; --e: #B8432C;
+  --a-soft: rgba(17, 122, 102, .1); --b-soft: rgba(162, 111, 14, .1); --c-soft: rgba(79, 107, 120, .1); --d-soft: rgba(117, 132, 127, .12); --e-soft: rgba(184, 67, 44, .1);
+  --ok: #117A66; --warn: #A26F0E; --bad: #B8432C;
+  --shadow-pop: 0 12px 40px rgba(16, 32, 28, .14), 0 0 0 1px var(--line);
+  --scrim: rgba(16, 32, 28, .28);
+  color-scheme: light;
+}
+:root {
+  --display: "Bricolage Grotesque Variable", "Geist Variable", system-ui, sans-serif;
+  --ui: "Geist Variable", system-ui, -apple-system, sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px;
+  /* type scale (modular, 1.2) */
+  --t-xs: 11.5px; --t-sm: 12.5px; --t-base: 13.5px; --t-md: 15px; --t-lg: 18px; --t-xl: 22px; --t-2xl: 30px; --t-3xl: 44px; --t-4xl: 64px;
+  --r1: 4px; --r2: 7px; --r3: 10px; --r4: 14px;
+  --rail: 236px; --top: 52px;
+  --ease: cubic-bezier(.2, .8, .2, 1); --fast: 120ms; --med: 220ms;
+}

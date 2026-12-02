@@ -1,73 +1,106 @@
 import { useEffect, useState } from "react";
+import { AlertTriangle, BadgeCheck, Briefcase, CircleHelp, Clock, ExternalLink, FileSearch, Landmark, Layers, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import type { Job } from "../data";
-import { COUNTRY, FAMILY, FRESH, KLASS, fmtTime, loadDescriptions, safeUrl } from "../data";
-import { useTracker, STAGES } from "../tracker";
-import { IntervalBar } from "./IntervalBar";
-import { K } from "./bits";
+import { COUNTRY, FAMILY, FRESH, KLASS, fmtTime, loadDescriptions, money, safeUrl } from "../data";
+import { STAGES, track, tracker, type Stage } from "../store/tracker";
+import { activeResume, resumes } from "../store/resume";
+import { rerank } from "../score";
+import { IntervalBar, Monogram, Ring, Sp } from "../ui";
+
+type Tab = "evidence" | "fit" | "sources" | "description";
 
 export function JobDetail({ job }: { job: Job }) {
+  const [tab, setTab] = useState<Tab>("evidence");
   const [desc, setDesc] = useState<string | null>(null);
-  const { get, set } = useTracker();
-  const app = get(job.id);
+  const apps = tracker.use(); const rs = resumes.use();
+  const app = apps[job.id];
+  const r = rs.rerank ? activeResume(rs) : null;
+  const fit = rerank(job, r);
   useEffect(() => { setDesc(null); loadDescriptions().then(d => setDesc(d[job.id] ?? "")).catch(() => setDesc("")); }, [job.id]);
-  const sp = job.sponsorship_class;
+  const url = safeUrl(job.apply_url);
   return (
-    <article className="d-pad" aria-labelledby="jd-title">
-      <div className="d-head">
-        <div className="sub">{job.company_name}</div>
-        <h1 id="jd-title">{job.title}</h1>
-        <div className="sub">{job.location ?? "Location not stated"}{job.arrangement ? ` · ${job.arrangement}` : ""}{job.employment_type ? ` · ${job.employment_type}` : ""}</div>
-      </div>
-      <div style={{ display: "flex", gap: 8, margin: "16px 0", flexWrap: "wrap", alignItems: "center" }}>
-        {safeUrl(job.apply_url) ? <a className="btn primary" href={safeUrl(job.apply_url)} target="_blank" rel="noopener noreferrer">Open application page</a> : <span className="warn">Application link failed validation</span>}
-        <select aria-label="Tracking stage" value={app?.stage ?? ""} onChange={e => set(job, e.target.value || null)}>
-          <option value="">Not tracked</option>{STAGES.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <span className="tag">{job.priority.replace("_", " ")}</span>
-      </div>
-
-      {!job.eligible && <div className="claim bad"><b>Not in the eligible feed.</b>{job.gate_reasons.map(r => <q key={r}>{r}</q>)}</div>}
-
-      <h2 style={{ marginTop: 24 }}>How do we know this?</h2>
-      <div className={`claim ${job.original_published_at ? "ok" : "unk"}`}>
-        <b>Posting time: {FRESH[job.freshness_class] ?? job.freshness_class}</b>
-        <q>{job.freshness_reason}</q>
-        <div style={{ margin: "10px 0 4px", maxWidth: 420 }}><IntervalBar job={job} scale /></div>
-        <q>{job.original_published_at ? `Original publication ${fmtTime(job.original_published_at)} ET` :
-          job.latest_possible_at ? `Posted ${job.earliest_possible_at ? `after ${fmtTime(job.earliest_possible_at)} and ` : ""}no later than ${fmtTime(job.latest_possible_at)} ET` : "No source date."} First seen by ATLAS {fmtTime(job.first_observed_at)} ET.</q>
-      </div>
-      <div className={`claim ${sp === "A" ? "ok" : sp === "E" ? "bad" : "unk"}`}>
-        <b><K k={sp} /> {KLASS[sp]}</b>
-        <q>{job.sponsorship_signal}</q>
-        {job.sponsorship_excerpt.map((e, i) => <q key={i}>{e.type === "posting_text" ? `From the posting: “${e.excerpt}”${(e as { note?: string }).note ? ` (${(e as { note?: string }).note})` : ""}` : `${e.dataset}: name match with “${e.employer_name}”`}</q>)}
-        {sp !== "A" && sp !== "E" && <q>Employer-level evidence never confirms sponsorship for a specific role. Visa approval is never guaranteed.</q>}
-      </div>
-      <div className={`claim ${job.required_years !== null && job.required_years <= 2 ? "ok" : "unk"}`}>
-        <b>Experience: {job.required_years === null ? "requirement not found" : `${job.required_years}+ years required`}{job.preferred_years ? `, ${job.preferred_years} preferred` : ""}</b>
-        {job.masters_sub && <q>A master's degree may substitute for some experience.</q>}
-        {job.experience_evidence.slice(0, 3).map(e => <q key={e}>“{e}”</q>)}
-      </div>
-      {job.needs_review && <div className="claim unk"><b>Open questions</b>{job.review_reasons.map(r => <q key={r}>{r}</q>)}</div>}
-
-      <h2 style={{ marginTop: 24 }}>Fit</h2>
-      <div className="bars">{Object.entries(job.score_breakdown).map(([k, v]) => (
-        <div className="bar" key={k}><span>{k}</span><span className="b"><i style={{ width: `${v * 100}%` }} /></span><span className="score">{Math.round(v * 100)}</span></div>))}</div>
-      <dl className="facts">
-        <dt>Matched skills</dt><dd>{job.matched_skills.join(", ") || "None found"}</dd>
-        <dt>Asked for, not on profile</dt><dd>{job.missing_skills.join(", ") || "None found"}</dd>
-        <dt>Job family</dt><dd>{job.family ? FAMILY[job.family] : "—"}</dd>
-        <dt>Countries</dt><dd>{job.countries.map(c => COUNTRY[c] ?? c).join(", ") || "Not detected"}</dd>
-        <dt>Requisition</dt><dd>{job.requisition_id ?? "—"}</dd>
-      </dl>
-
-      <h2>Sources</h2>
-      <table className="t"><thead><tr><th>Source</th><th>Dates reported</th><th>First seen</th><th>Status</th></tr></thead><tbody>
-        {job.observations.map(o => <tr key={o.source_id}><td>{safeUrl(o.url) ? <a href={safeUrl(o.url)} target="_blank" rel="noopener noreferrer">{o.source_id}</a> : o.source_id}</td>
-          <td>{o.raw_dates.map(d => `${d.name} (${d.semantics.replace(/_/g, " ")})`).join("; ") || "none"}</td><td>{fmtTime(o.first_seen_at)}</td><td>{o.active ? "listed" : "no longer listed"}</td></tr>)}
-      </tbody></table>
-
-      <h2 style={{ marginTop: 24 }}>Description</h2>
-      <div className="desc">{desc === null ? "Loading…" : desc || "The source did not provide a description; open the application page."}</div>
+    <article aria-labelledby="jd-title">
+      <header className="detail-head">
+        <div className="row-flex" style={{ gap: 12 }}>
+          <Monogram name={job.company_name} lg />
+          <div className="grow"><div className="t3 sm">{job.company_name}</div><h1 id="jd-title">{job.title}</h1>
+            <div className="t3 sm">{[job.location ?? "Location not stated", job.arrangement, job.employment_type, money(job)].filter(Boolean).join(" · ")}</div></div>
+          <Ring value={job.eligible ? fit.score : null} size={48} muted={!job.eligible} />
+        </div>
+        <div className="detail-actions">
+          {url ? <a className="btn primary lg" href={url} target="_blank" rel="noopener noreferrer"><ExternalLink />Open application</a>
+            : <span className="pill bad">Application link failed validation</span>}
+          <select className="input" aria-label="Tracking stage" value={app?.stage ?? ""} onChange={e => track(job, (e.target.value || null) as Stage | null)} style={{ height: 38 }}>
+            <option value="">Not tracked</option>{STAGES.map(s => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+          </select>
+          <span className="pill" style={{ textTransform: "capitalize" }}>{job.priority.replace("_", " ")}</span>
+          {r && <span className="pill brass">Ranked with {r.name}</span>}
+        </div>
+        <div className="tabs" role="tablist">
+          {([["evidence", "Evidence", ShieldCheck], ["fit", "Fit", Layers], ["sources", "Sources", FileSearch], ["description", "Description", Briefcase]] as const).map(([k, l, I]) =>
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><I size={14} />{l}</button>)}
+        </div>
+      </header>
+      <AnimatePresence mode="wait">
+        <motion.div key={tab + job.id} className="detail-body" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: .16 }}>
+          {!job.eligible && <div className="claim bad"><span className="ic"><AlertTriangle /></span><div><h3>Not in your eligible feed</h3>{job.gate_reasons.map(g => <p key={g} className="why">{g}</p>)}</div></div>}
+          {tab === "evidence" && <Evidence job={job} />}
+          {tab === "fit" && <Fit job={job} matched={fit.matched} missing={fit.missing} resumeName={r?.name} />}
+          {tab === "sources" && <Sources job={job} />}
+          {tab === "description" && <div className="desc">{desc === null ? <div className="skeleton" style={{ height: 200 }} /> : desc || "The source did not provide a description. Open the application page for details."}</div>}
+        </motion.div>
+      </AnimatePresence>
     </article>
   );
+}
+
+function Evidence({ job }: { job: Job }) {
+  const sp = job.sponsorship_class;
+  const tone = job.original_published_at && job.freshness_class === "verified_original" ? "ok" : "unk";
+  return (<>
+    <section className={`claim ${tone}`}><span className="ic">{tone === "ok" ? <BadgeCheck /> : <Clock />}</span><div>
+      <h3>Posting time: {FRESH[job.freshness_class] ?? job.freshness_class}</h3><p className="why">{job.freshness_reason}</p>
+      <div style={{ margin: "12px 0 4px", maxWidth: 440 }}><IntervalBar job={job} scale /></div>
+      <p className="why">{job.original_published_at ? `Original publication ${fmtTime(job.original_published_at)} ET.` : job.latest_possible_at
+        ? `Posted ${job.earliest_possible_at ? `after ${fmtTime(job.earliest_possible_at)} and ` : ""}no later than ${fmtTime(job.latest_possible_at)} ET.` : "The source gives no date."} First seen by ATLAS {fmtTime(job.first_observed_at)} ET.</p>
+    </div></section>
+    <section className={`claim ${sp === "A" ? "ok" : sp === "E" ? "bad" : "unk"}`}><span className="ic">{sp === "E" ? <ShieldAlert /> : sp === "A" ? <ShieldCheck /> : <Landmark />}</span><div>
+      <h3 className="row-flex"><Sp k={sp} />{KLASS[sp]}</h3><p className="why">{job.sponsorship_signal}</p>
+      {job.sponsorship_excerpt.map((e, i) => <div key={i} className="quote">{e.type === "posting_text" ? <>“{e.excerpt}”{(e as { note?: string }).note && <div className="t3 xs" style={{ marginTop: 4 }}>{(e as { note?: string }).note}</div>}</>
+        : <>Official register ({e.dataset?.replace(/_/g, " ")}): name match with “{e.employer_name}”. Legal entity not verified.</>}</div>)}
+      {sp !== "A" && sp !== "E" && <p className="why" style={{ marginTop: 8 }}>Employer history never confirms sponsorship for a specific role, and no visa approval is implied.</p>}
+    </div></section>
+    <section className={`claim ${job.required_years !== null && job.required_years <= 2 ? "ok" : "unk"}`}><span className="ic">{job.required_years === null ? <CircleHelp /> : <Briefcase />}</span><div>
+      <h3>Experience: {job.required_years === null ? "requirement not found" : `${job.required_years}+ years required`}{job.preferred_years ? `, ${job.preferred_years} preferred` : ""}</h3>
+      {job.masters_sub && <p className="why">A master's degree may substitute for some experience.</p>}
+      {job.experience_evidence.slice(0, 3).map(e => <div key={e} className="quote">“{e}”</div>)}
+    </div></section>
+    {job.deadline && <section className="claim unk"><span className="ic"><Clock /></span><div><h3>Deadline {new Date(job.deadline).toLocaleDateString(undefined, { dateStyle: "long" })}</h3><div className="quote">“{job.deadline_evidence}”</div></div></section>}
+    {job.needs_review && <section className="claim unk"><span className="ic"><CircleHelp /></span><div><h3>Open questions</h3>{job.review_reasons.map(x => <p key={x} className="why">{x}</p>)}</div></section>}
+  </>);
+}
+
+function Fit({ job, matched, missing, resumeName }: { job: Job; matched: string[]; missing: string[]; resumeName?: string }) {
+  return (<>
+    <section className="panel"><div className="panel-head"><h2>Score breakdown</h2><span className="t3 xs">Weighted score, not a hiring probability</span></div>
+      <div className="panel-body bars">{Object.entries(job.score_breakdown).map(([k, v]) => (
+        <div className="bar" key={k}><span className="t2" style={{ textTransform: "capitalize" }}>{k}</span><span className="track"><i style={{ width: `${v * 100}%` }} /></span><span className="v">{Math.round(v * 100)}</span></div>))}</div></section>
+    <dl className="kv">
+      <dt>Skills you have{resumeName ? ` (${resumeName})` : ""}</dt><dd>{matched.length ? matched.join(", ") : "None of the skills ATLAS detected in this posting"}</dd>
+      <dt>Asked for, not on file</dt><dd>{missing.length ? missing.join(", ") : "None detected"}</dd>
+      <dt>Job family</dt><dd>{job.family ? FAMILY[job.family] : "Not a target family"}</dd>
+      <dt>Seniority</dt><dd style={{ textTransform: "capitalize" }}>{job.seniority}</dd>
+      <dt>Countries</dt><dd>{job.countries.map(c => COUNTRY[c] ?? c).join(", ") || "Not detected"}</dd>
+      <dt>Requisition</dt><dd>{job.requisition_id ?? "Not provided"}</dd>
+    </dl>
+  </>);
+}
+
+function Sources({ job }: { job: Job }) {
+  return (<div className="panel" style={{ overflowX: "auto" }}><table className="table"><thead><tr><th>Source</th><th>Dates it reports</th><th>First seen</th><th>Status</th></tr></thead><tbody>
+    {job.observations.map(o => { const u = safeUrl(o.url); return <tr key={o.source_id}><td>{u ? <a className="link" href={u} target="_blank" rel="noopener noreferrer">{o.source_id}</a> : o.source_id}</td>
+      <td className="t2">{o.raw_dates.map(d => `${d.name} (${d.semantics.replace(/_/g, " ")})`).join("; ") || "none"}</td><td className="num">{fmtTime(o.first_seen_at)}</td>
+      <td><span className={`state ${o.active ? "active" : "retired"}`}><i />{o.active ? "Listed" : "No longer listed"}</span></td></tr>; })}
+  </tbody></table></div>);
 }

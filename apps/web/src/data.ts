@@ -14,7 +14,10 @@ export interface Job {
   experience_evidence: string[]; needs_review: boolean; review_reasons: string[]; eligible: boolean; gate_reasons: string[];
   rank_score: number; priority: string; score_breakdown: Record<string, number>; matched_skills: string[]; missing_skills: string[];
   observations: Observation[];
+  deadline: string | null; deadline_evidence: string | null; salary_min: number | null; salary_max: number | null; salary_currency: string | null; reposted: boolean;
 }
+export interface Rule { key: string; summary: string; source: string; effective_from?: string; last_verified: string; review_by: string; status: "current" | "contested" | "unverified" }
+export interface CountryInfo { rules: Record<string, { route_summary: string; rules: Rule[] }>; registers: Record<string, { employers: number; version: string; retrieved_at: string }> }
 export interface Source { id: string; platform: string; slug: string; company_name: string | null; state: string; discovery_method: string;
   discovered_from: string | null; priority: number; consecutive_failures: number; last_attempt_at: string | null; last_success_at: string | null;
   next_run_at: string | null; last_error: string | null; jobs_seen: number; relevant_jobs: number; created_at: string }
@@ -27,7 +30,7 @@ export interface Coverage { generated_at: string;
   relevant_jobs_by_platform: Counts; top2_platform_share: number }
 export interface PipelineRun { id: number; kind: string; scheduled_for: string | null; started_at: string; finished_at: string | null; status: string; stats: Record<string, unknown> }
 export interface SourceRun { id: number; source_id: string; pipeline_run_id: number; started_at: string; finished_at: string; ok: number; error_class: string | null; jobs_fetched: number | null; jobs_relevant: number | null; jobs_new: number | null; duration_ms: number }
-export interface Bundle { jobs: Job[]; sources: Source[]; coverage: Coverage; runs: { pipeline: PipelineRun[]; source_runs: SourceRun[] } }
+export interface Bundle { jobs: Job[]; sources: Source[]; coverage: Coverage; runs: { pipeline: PipelineRun[]; source_runs: SourceRun[] }; countries: CountryInfo | null }
 
 // Encrypted exports: {v, kdf, iter, salt, iv, ct}. AES-256-GCM with a PBKDF2-SHA256 key, decrypted only in this browser.
 const KEY_STORE = "atlas.key";
@@ -63,7 +66,8 @@ export const safeUrl = (u: string | null | undefined) => { try { const x = new U
 export const isVerified24h = (j: Job) => !!j.original_published_at && j.freshness_class === "verified_original" && Date.now() - new Date(j.original_published_at).getTime() <= 864e5;
 export async function loadBundle(): Promise<Bundle> {
   const [jobs, sources, coverage, runs] = await Promise.all([get<Job[]>("jobs.json"), get<Source[]>("sources.json"), get<Coverage>("coverage.json"), get<Bundle["runs"]>("runs.json")]);
-  return { jobs, sources, coverage, runs };
+  const countries = await get<CountryInfo>("countries.json").catch(e => { if (e instanceof LockedError) throw e; return null; });  // added in a later pipeline version
+  return { jobs, sources, coverage, runs, countries };
 }
 let descCache: Promise<Record<string, string>> | null = null;
 export const loadDescriptions = () => (descCache ??= get<Record<string, string>>("descriptions.json"));
@@ -82,3 +86,12 @@ export const COUNTRY: Record<string, string> = { US: "United States", CA: "Canad
 export const FAMILY: Record<string, string> = { data_analytics_bi: "Data analytics and BI", specialized_analyst: "Specialized analyst", technical_data: "Technical data", graduate_programs: "Graduate programs" };
 export const KLASS: Record<Klass, string> = { A: "Sponsorship confirmed for role", B: "Employer sponsors, role unconfirmed", C: "Historical sponsorship only", D: "No sponsorship evidence", E: "Sponsorship unavailable" };
 export const FRESH: Record<string, string> = { verified_original: "Verified original post", reliable_bounded_interval: "Date known, time not", source_reported_uncertain_semantics: "Source date, meaning unverified", first_observed_only: "First seen by ATLAS only", reposted: "Reposted", unknown: "Unknown", contradictory: "Contradictory dates" };
+
+export const money = (j: Job) => {
+  if (!j.salary_min) return null;
+  const sym: Record<string, string> = { USD: "$", GBP: "£", CAD: "C$", AUD: "A$", EUR: "€" };
+  const f = (n: number) => n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
+  return `${sym[j.salary_currency ?? "USD"] ?? ""}${f(j.salary_min)}${j.salary_max && j.salary_max !== j.salary_min ? `–${f(j.salary_max)}` : ""}`;
+};
+export const postedAt = (j: Job) => j.original_published_at ?? j.latest_possible_at ?? j.first_observed_at;
+export const ISSUE_URL = (url = "") => `https://github.com/architkiran/ATLAS/issues/new?labels=source-request&title=${encodeURIComponent("Source: " + url)}&body=${encodeURIComponent("Careers page or job board URL:\n" + url + "\n\nATLAS reads only issues opened by the repository owner.")}`;
