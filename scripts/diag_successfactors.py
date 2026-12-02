@@ -1,6 +1,8 @@
 """Probe SAP SuccessFactors Career Site Builder hosts (jobs2web) for a public job RSS feed. Hosts came from job-alert emails."""
 import re
+
 import httpx
+
 H = {"User-Agent": "ATLAS-personal-research/0.1 (private, non-commercial)"}
 HOSTS = ["jobs-ats.nationalgrid.com", "careers.keyence.com", "jobs.indoramaventures.com", "careers.paramount.com"]
 PATHS = ["/services/rss/job/?locale=en_US&keywords=analyst", "/services/rss/job/?locale=en_US", "/sitemap.xml", "/robots.txt"]

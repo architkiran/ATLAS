@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { AlarmClock, BadgeCheck, CircleX, Sparkles } from "lucide-react";
 import type { Bundle } from "../data";
 import { ago } from "../data";
+import { motion } from "motion/react";
 import { go } from "../router";
 import { seen } from "../store/seen";
 import { tracker } from "../store/tracker";
@@ -32,11 +33,11 @@ export function useNotes(b: Bundle | null): Note[] {
 
 export function Tray({ notes, onClose }: { notes: Note[]; onClose: () => void }) {
   return (
-    <div className="tray" role="dialog" aria-label="Notifications">
+    <motion.div className="tray" role="dialog" aria-label="Notifications" initial={{ opacity: 0, y: -8, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }} transition={{ type: "spring", stiffness: 460, damping: 32 }} style={{ transformOrigin: "top right" }}>
       <div className="panel-head"><h2>Notifications</h2>{notes.length > 0 && <button className="btn ghost" onClick={() => seen.set(s => ({ ...s, dismissed: [...s.dismissed, ...notes.map(n => n.id)].slice(-400) }))}>Clear all</button>}</div>
       {notes.map(n => <a key={n.id} className="tray-item" href={`#/${n.href}`} onClick={onClose}>{n.icon}<div><div style={{ fontWeight: 550 }}>{n.title}</div><div className="t3 sm">{n.body}</div></div></a>)}
-      {!notes.length && <p className="t3 sm" style={{ padding: "4px 16px 18px" }}>You're up to date. New high-priority roles, confirmed sponsors, deadlines on tracked roles and pipeline problems show up here.</p>}
-    </div>
+      {!notes.length && <p className="t3 sm" style={{ padding: "4px 20px 20px" }}>You’re up to date. New high-priority roles, confirmed sponsors, deadlines on tracked roles and pipeline problems show up here.</p>}
+    </motion.div>
   );
 }
 export const openPath = (p: string) => go(p);

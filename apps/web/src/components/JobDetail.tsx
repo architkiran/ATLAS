@@ -7,6 +7,7 @@ import { STAGES, track, tracker, type Stage } from "../store/tracker";
 import { activeResume, resumes } from "../store/resume";
 import { rerank } from "../score";
 import { IntervalBar, Monogram, Ring, Sp } from "../ui";
+import { spring } from "../ui/motion";
 
 type Tab = "evidence" | "fit" | "sources" | "description";
 
@@ -20,7 +21,7 @@ export function JobDetail({ job }: { job: Job }) {
   useEffect(() => { setDesc(null); loadDescriptions().then(d => setDesc(d[job.id] ?? "")).catch(() => setDesc("")); }, [job.id]);
   const url = safeUrl(job.apply_url);
   return (
-    <article aria-labelledby="jd-title">
+    <motion.article aria-labelledby="jd-title" key={job.id} initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: .28, ease: [0.2, 0.8, 0.2, 1] }}>
       <header className="detail-head">
         <div className="row-flex" style={{ gap: 12 }}>
           <Monogram name={job.company_name} lg />
@@ -39,11 +40,11 @@ export function JobDetail({ job }: { job: Job }) {
         </div>
         <div className="tabs" role="tablist">
           {([["evidence", "Evidence", ShieldCheck], ["fit", "Fit", Layers], ["sources", "Sources", FileSearch], ["description", "Description", Briefcase]] as const).map(([k, l, I]) =>
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><I size={14} />{l}</button>)}
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><I size={14} />{l}{tab === k && <motion.span layoutId="tab-line" className="tab-line" transition={spring} />}</button>)}
         </div>
       </header>
       <AnimatePresence mode="wait">
-        <motion.div key={tab + job.id} className="detail-body" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: .16 }}>
+        <motion.div key={tab + job.id} className="detail-body" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: .22, ease: [0.2, 0.8, 0.2, 1] }}>
           {!job.eligible && <div className="claim bad"><span className="ic"><AlertTriangle /></span><div><h3>Not in your eligible feed</h3>{job.gate_reasons.map(g => <p key={g} className="why">{g}</p>)}</div></div>}
           {tab === "evidence" && <Evidence job={job} />}
           {tab === "fit" && <Fit job={job} matched={fit.matched} missing={fit.missing} resumeName={r?.name} />}
@@ -51,7 +52,7 @@ export function JobDetail({ job }: { job: Job }) {
           {tab === "description" && <div className="desc">{desc === null ? <div className="skeleton" style={{ height: 200 }} /> : desc || "The source did not provide a description. Open the application page for details."}</div>}
         </motion.div>
       </AnimatePresence>
-    </article>
+    </motion.article>
   );
 }
 

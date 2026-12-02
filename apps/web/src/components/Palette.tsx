@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Building2, Briefcase, CornerDownLeft, Moon, Navigation } from "lucide-react";
 import type { Bundle } from "../data";
+import { motion } from "motion/react";
 import { go } from "../router";
 import { NAV } from "../nav";
 
@@ -26,17 +27,18 @@ export function Palette({ b, onClose, toggleTheme }: { b: Bundle | null; onClose
   const choose = (it?: Item) => { if (it) { it.run(); onClose(); } };
   let lastGroup = "";
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onMouseDown={e => e.stopPropagation()}>
+    <motion.div className="overlay" onMouseDown={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .16 }}>
+      <motion.div className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onMouseDown={e => e.stopPropagation()}
+        initial={{ opacity: 0, y: -10, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: .99 }} transition={{ type: "spring", stiffness: 480, damping: 34 }}>
         <input ref={input} placeholder="Search roles, employers, pages…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search"
           onKeyDown={e => { if (e.key === "Escape") onClose(); if (e.key === "ArrowDown") { e.preventDefault(); setI(x => Math.min(items.length - 1, x + 1)); }
             if (e.key === "ArrowUp") { e.preventDefault(); setI(x => Math.max(0, x - 1)); } if (e.key === "Enter") choose(items[i]); }} />
-        <ul role="listbox">{items.map((it, k) => { const head = it.group !== lastGroup; lastGroup = it.group; return (<>
-          {head && <div key={"g" + it.group} className="group">{it.group}</div>}
-          <li key={it.id} role="option" aria-selected={k === i} onMouseEnter={() => setI(k)} onClick={() => choose(it)}>{it.icon}<span className="grow ellipsis">{it.label}</span>
-            {it.hint && <span className="t3 sm ellipsis" style={{ maxWidth: 200 }}>{it.hint}</span>}{k === i && <CornerDownLeft />}</li></>); })}
+        <ul role="listbox">{items.map((it, k) => { const head = it.group !== lastGroup; lastGroup = it.group; return (<Fragment key={it.id}>
+          {head && <div className="group">{it.group}</div>}
+          <li role="option" aria-selected={k === i} onMouseEnter={() => setI(k)} onClick={() => choose(it)}>{it.icon}<span className="grow ellipsis">{it.label}</span>
+            {it.hint && <span className="t3 sm ellipsis" style={{ maxWidth: 200 }}>{it.hint}</span>}{k === i && <CornerDownLeft />}</li></Fragment>); })}
           {!items.length && <li className="t3">No matches.</li>}</ul>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

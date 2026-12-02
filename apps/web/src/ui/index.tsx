@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Inbox } from "lucide-react";
+import { motion } from "motion/react";
 import type { Counts, Job, Klass } from "../data";
 import { KLASS } from "../data";
 
@@ -78,13 +79,29 @@ export function Dial({ jobs, onPick }: { jobs: Job[]; onPick?: (j: Job) => void 
         {Array.from({ length: 96 }, (_, i) => { const a = (i / 96) * 2 * Math.PI - Math.PI / 2, major = i % 12 === 0, [x1, y1] = pt(a, R + (major ? 4 : 10)), [x2, y2] = pt(a, R + 16);
           return <line key={i} className={`tick${major ? " major" : ""}`} x1={x1} y1={y1} x2={x2} y2={y2} />; })}
         {[0, 6, 12, 18].map(h => { const [x, y] = pt((h / 24) * 2 * Math.PI - Math.PI / 2, R - 14); return <text key={h} className="lab" x={x} y={y} textAnchor="middle" dominantBaseline="central">{String(h).padStart(2, "0")}</text>; })}
-        <line className="hand" x1={C} y1={C} x2={hx} y2={hy} /><circle cx={C} cy={C} r={3} fill="var(--text)" />
+        <motion.line className="hand" x1={C} y1={C} x2={hx} y2={hy} initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }} /><circle cx={C} cy={C} r={3} fill="var(--text)" />
         {recent.map((j, i) => { const d = new Date(j.original_published_at!), [x, y] = pt(angle(d), R - 34 - (i % 4) * 11);
           return <g key={j.id} style={{ cursor: onPick ? "pointer" : undefined }} onClick={() => onPick?.(j)}><title>{`${j.title}, ${j.company_name}, ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}</title>
-            <circle className="post-ring" cx={x} cy={y} r={j.eligible ? 7 : 5} /><circle className="post" cx={x} cy={y} r={j.eligible ? 3.6 : 2.4} opacity={j.eligible ? 1 : .55} /></g>; })}
+            <motion.circle className="post-ring" cx={x} cy={y} r={j.eligible ? 7 : 5} initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} style={{ transformOrigin: `${x}px ${y}px` }} transition={{ delay: 0.35 + i * 0.035, type: "spring", stiffness: 380, damping: 18 }} />
+            <motion.circle className="post" cx={x} cy={y} r={j.eligible ? 3.6 : 2.4} opacity={j.eligible ? 1 : .55} initial={{ scale: 0 }} animate={{ scale: 1 }} style={{ transformOrigin: `${x}px ${y}px` }} transition={{ delay: 0.3 + i * 0.035, type: "spring", stiffness: 420, damping: 16 }} /></g>; })}
         <text x={C} y={C + 34} textAnchor="middle" className="lab">now {now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</text>
       </svg>
       <div className="dial-key"><span><i style={{ width: 8, height: 8 }} />Eligible</span><span><i style={{ width: 5, height: 5, opacity: .55 }} />Other relevant</span><span>{recent.length} posted in 24h</span></div>
+    </div>
+  );
+}
+
+// Segmented control with a thumb that slides between options (shared layout animation).
+import { motion as m } from "motion/react";
+import { spring as sp } from "./motion";
+export function Seg<T extends string>({ id, value, options, onChange, label }: { id: string; value: T; options: readonly (readonly [T, ReactNode, number?])[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map(([k, l, n]) => (
+        <button key={k} aria-pressed={value === k} onClick={() => onChange(k)}>
+          {value === k && <m.span layoutId={`seg-${id}`} className="seg-thumb" transition={sp} />}
+          <span>{l}</span>{n !== undefined && <span className="n">{n.toLocaleString()}</span>}
+        </button>))}
     </div>
   );
 }

@@ -4,7 +4,8 @@ import type { Bundle, Job, Klass } from "../data";
 import { COUNTRY, FAMILY, FRESH, KLASS, fmtTime, safeUrl } from "../data";
 import { JobRow } from "../components/JobRow";
 import { go } from "../router";
-import { Bars, Empty, Monogram, SP_COLOR, Sp, Stack } from "../ui";
+import { Bars, Empty, Monogram, SP_COLOR, Seg, Sp, Stack } from "../ui";
+import { Num } from "../ui/motion";
 
 const REG_NAME: Record<string, string> = { uk_sponsor_register: "UK register of licensed sponsors (Skilled Worker)", us_h1b_recent: "USCIS H-1B approvals, last 3 fiscal years",
   us_h1b_historical: "USCIS H-1B approvals, older fiscal years", ca_lmia_recent: "Canada positive LMIA employers" };
@@ -21,12 +22,12 @@ export function Countries({ b, code }: { b: Bundle; code?: string }) {
   return (
     <div className="page">
       <div className="page-head"><div><h1>{COUNTRY[c]}</h1><p>{info?.route_summary ?? "Route summary appears after the next pipeline run."}</p></div>
-        <div className="seg" role="tablist">{["US", "CA", "GB", "AU"].map(k => <button key={k} aria-pressed={k === c} onClick={() => go(`countries/${k}`)}>{COUNTRY[k]}<span className="n">{b.jobs.filter(j => j.countries.includes(k) && j.eligible).length}</span></button>)}</div></div>
+        <Seg id="country" label="Country" value={c} onChange={k => go(`countries/${k}`)} options={["US", "CA", "GB", "AU"].map(k => [k, COUNTRY[k], b.jobs.filter(j => j.countries.includes(k) && j.eligible).length] as const)} /></div>
       <div className="metrics" style={{ marginBottom: 16 }}>
-        <div className="metric accent"><b>{elig.length}</b><span>Eligible roles</span></div>
-        <div className="metric"><b>{jobs.length}</b><span>Relevant roles</span></div>
-        <div className="metric"><b>{elig.filter(j => "AB".includes(j.sponsorship_class)).length}</b><span>Eligible with A or B evidence</span></div>
-        <div className="metric"><b>{new Set(jobs.map(j => j.company_name)).size}</b><span>Employers hiring</span></div>
+        <div className="metric accent"><b><Num value={elig.length} /></b><span>Eligible roles</span></div>
+        <div className="metric"><b><Num value={jobs.length} /></b><span>Relevant roles</span></div>
+        <div className="metric"><b><Num value={elig.filter(j => "AB".includes(j.sponsorship_class)).length} /></b><span>Eligible with A or B evidence</span></div>
+        <div className="metric"><b><Num value={new Set(jobs.map(j => j.company_name)).size} /></b><span>Employers hiring</span></div>
       </div>
       <div className="grid cols-main">
         <section className="panel"><div className="panel-head"><h2>Visa rules that matter here</h2><span className="t3 xs">Not legal advice. Confirm with your DSO or an adviser.</span></div>
@@ -47,7 +48,7 @@ export function Countries({ b, code }: { b: Bundle; code?: string }) {
         </div>
       </div>
       <section className="panel" style={{ marginTop: 16 }}><div className="panel-head"><h2>Eligible roles in {COUNTRY[c]}</h2></div>
-        {elig.length ? <div className="list">{elig.slice(0, 30).map(j => <JobRow key={j.id} job={j} onSelect={() => go(`jobs/${j.id}`)} />)}</div> : <Empty title="No eligible roles here yet" />}</section>
+        {elig.length ? <div className="list">{elig.slice(0, 30).map((j, i) => <JobRow key={j.id} index={i} job={j} onSelect={() => go(`jobs/${j.id}`)} />)}</div> : <Empty title="No eligible roles here yet" />}</section>
     </div>
   );
 }
@@ -79,7 +80,7 @@ export function Employers({ b, name }: { b: Bundle; name?: string }) {
         <div className="detail-body">
           <section className="panel"><div className="panel-head"><h2>Sponsorship evidence by role</h2><span className="t3 xs">Employer history never confirms a role</span></div>
             <div className="panel-body"><Stack data={sel.jobs.reduce((acc, j) => ({ ...acc, [j.sponsorship_class]: (acc[j.sponsorship_class] ?? 0) + 1 }), {} as Record<string, number>)} colors={SP_COLOR} labels={KLASS} /></div></section>
-          <section className="panel"><div className="panel-head"><h2>Open roles</h2></div><div className="list">{sel.jobs.map(j => <JobRow key={j.id} job={j} onSelect={() => go(`jobs/${j.id}`)} />)}</div></section>
+          <section className="panel"><div className="panel-head"><h2>Open roles</h2></div><div className="list">{sel.jobs.map((j, i) => <JobRow key={j.id} index={i} job={j} onSelect={() => go(`jobs/${j.id}`)} />)}</div></section>
           <section className="panel"><div className="panel-head"><h2>Monitoring</h2></div><table className="table"><thead><tr><th>Source</th><th>State</th><th className="r">Listed</th><th>Last success</th></tr></thead>
             <tbody>{srcs.map(s => <tr key={s.id}><td>{s.id}</td><td><span className={`state ${s.state}`}><i />{s.state}</span></td><td className="r">{s.jobs_seen}</td><td className="num">{fmtTime(s.last_success_at)}</td></tr>)}</tbody></table></section>
         </div></div>) : <Empty title="Employer not found" />}</div>
@@ -99,7 +100,7 @@ export function Evidence({ b }: { b: Bundle }) {
   return (
     <div className="page">
       <div className="page-head"><div><h1>Evidence</h1><p>Every claim ATLAS makes about a role, and how it is known. Browse by claim type, then open a role to see the source text.</p></div>
-        <div className="seg">{(["sponsorship", "posting", "experience"] as const).map(k => <button key={k} aria-pressed={kind === k} onClick={() => { setKind(k); setVal("all"); }}>{k === "posting" ? "Posting time" : k[0].toUpperCase() + k.slice(1)}</button>)}</div></div>
+        <Seg id="evkind" label="Evidence kind" value={kind} onChange={k => { setKind(k); setVal("all"); }} options={[["sponsorship", "Sponsorship"], ["posting", "Posting time"], ["experience", "Experience"]] as const} /></div>
       <div className="grid cols-main">
         <section className="panel" style={{ overflowX: "auto" }}><table className="table"><thead><tr><th>Role</th><th>Claim</th><th>Basis</th></tr></thead><tbody>
           {shown.map(({ j, v }) => <tr key={j.id} style={{ cursor: "pointer" }} onClick={() => go(`jobs/${j.id}`)}><td><div style={{ fontWeight: 550 }}>{j.title}</div><div className="t3 xs">{j.company_name}</div></td>

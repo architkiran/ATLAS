@@ -74,7 +74,7 @@ export function Review({ b }: { b: Bundle }) {
     <div className="page">
       <div className="page-head"><div><h1>Review queue</h1><p>Roles ATLAS could not decide on. They stay out of the eligible feed until the evidence is clear. Missing descriptions fill in as detail fetches catch up.</p></div></div>
       <div className="grid cols-main">
-        <section className="panel">{shown.length ? <div className="list">{shown.map(j => <JobRow key={j.id} job={j} onSelect={() => go(`jobs/${j.id}`)} />)}</div> : <Empty title="Nothing waiting" />}</section>
+        <section className="panel">{shown.length ? <div className="list">{shown.map((j, i) => <JobRow key={j.id} index={i} job={j} onSelect={() => go(`jobs/${j.id}`)} />)}</div> : <Empty title="Nothing waiting" />}</section>
         <section className="panel" style={{ alignSelf: "start" }}><div className="panel-head"><h2>Why roles are waiting</h2>{reason && <button className="btn ghost" onClick={() => setReason(null)}>Clear</button>}</div>
           <div className="panel-body">{Object.entries(reasons).sort((a, z) => z[1] - a[1]).map(([k, v]) => (
             <button key={k} className="row-flex" style={{ width: "100%", background: "none", border: 0, padding: "7px 0", textAlign: "left", color: "inherit", opacity: !reason || reason === k ? 1 : .5 }} onClick={() => setReason(k)}>

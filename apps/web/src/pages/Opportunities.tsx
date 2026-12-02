@@ -7,7 +7,7 @@ import { JobDetail } from "../components/JobDetail";
 import { go } from "../router";
 import { activeResume, resumes } from "../store/resume";
 import { rerank } from "../score";
-import { Empty } from "../ui";
+import { Empty, Seg } from "../ui";
 
 type Feed = "eligible" | "verified24" | "unverified" | "all";
 
@@ -53,10 +53,8 @@ export function Opportunities({ b, id, preset }: { b: Bundle; id?: string; prese
         <div className="toolbar">
           <div className="row-flex" style={{ justifyContent: "space-between" }}><h1 style={{ fontSize: 22 }}>{preset?.title ?? "Opportunities"}</h1>
             <span className="t3 xs">j / k to move · o to open</span></div>
-          <div className="seg" role="group" aria-label="Feed">
-            {([["eligible", "Eligible"], ["verified24", "Verified 24h"], ["unverified", "New, unverified time"], ["all", "All"]] as const).map(([k, l]) =>
-              <button key={k} aria-pressed={feed === k} onClick={() => setFeed(k)}>{l}<span className="n">{counts[k]}</span></button>)}
-          </div>
+          <Seg id="feed" label="Feed" value={feed} onChange={setFeed}
+            options={[["eligible", "Eligible", counts.eligible], ["verified24", "Verified 24h", counts.verified24], ["unverified", "Unverified time", counts.unverified], ["all", "All", counts.all]] as const} />
           <div className="row-flex">
             <label className="search-trigger" style={{ flex: 1, cursor: "text" }}><Search /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter by title, employer or place" aria-label="Filter roles"
               style={{ border: 0, background: "none", outline: "none", width: "100%", color: "var(--text)" }} /></label>
@@ -74,8 +72,8 @@ export function Opportunities({ b, id, preset }: { b: Bundle; id?: string; prese
             {r && <span className="chip" aria-pressed="true"><Sparkles />Resume ranking on</span>}
           </div>
         </div>
-        {list.length ? <div className="list" role="listbox" aria-label="Roles">{list.slice(0, 400).map(({ j, s }) =>
-          <JobRow key={j.id} job={j} score={s} selected={j.id === sel?.id} onSelect={() => go(`${base}/${j.id}`)} />)}
+        {list.length ? <div className="list" role="listbox" aria-label="Roles">{list.slice(0, 400).map(({ j, s }, i) =>
+          <JobRow key={j.id} index={i} group="feed" job={j} score={s} selected={j.id === sel?.id} onSelect={() => go(`${base}/${j.id}`)} />)}
           {list.length > 400 && <p className="t3 sm" style={{ padding: 16 }}>Showing the first 400 of {list.length.toLocaleString()}. Narrow the filters to see the rest.</p>}</div>
           : <Empty icon={<BadgeCheck />} title="No roles match">{feed === "verified24" ? "Only roles whose source documents an original publish time can enter the verified 24-hour feed." : "Try another feed or clear a filter."}</Empty>}
       </div>

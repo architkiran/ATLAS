@@ -30,7 +30,7 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px;
   /* type scale (modular, 1.2) */
   --t-xs: 11.5px; --t-sm: 12.5px; --t-base: 13.5px; --t-md: 15px; --t-lg: 18px; --t-xl: 22px; --t-2xl: 30px; --t-3xl: 44px; --t-4xl: 64px;
-  --r1: 4px; --r2: 7px; --r3: 10px; --r4: 14px;
-  --rail: 236px; --top: 52px;
+  --r1: 5px; --r2: 8px; --r3: 14px; --r4: 20px;
+  --rail: 232px; --top: 56px;
   --ease: cubic-bezier(.2, .8, .2, 1); --fast: 120ms; --med: 220ms;
 }

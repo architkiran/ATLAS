@@ -5,7 +5,9 @@ import { DATA_URL, lock } from "../data";
 import { STAGES, moveApp, patchApp, tracker, type Stage } from "../store/tracker";
 import { extractSkills, readFile, resumes, type Resume as R } from "../store/resume";
 import { seen } from "../store/seen";
-import { Empty } from "../ui";
+import { Empty, Seg } from "../ui";
+import { AnimatePresence, motion } from "motion/react";
+import { spring } from "../ui/motion";
 
 export function Applications() {
   const all = tracker.use();
@@ -16,15 +18,16 @@ export function Applications() {
   return (
     <div className="page" style={{ maxWidth: "none" }}>
       <div className="page-head"><div><h1>Applications</h1><p>Saved in this browser only. ATLAS never applies for you. Drag cards between stages.</p></div>
-        <div className="seg">{(["board", "table", "timeline"] as const).map(v => <button key={v} aria-pressed={view === v} onClick={() => setView(v)} style={{ textTransform: "capitalize" }}>{v}</button>)}</div></div>
+        <Seg id="appview" label="View" value={view} onChange={setView} options={[["board", "Board"], ["table", "Table"], ["timeline", "Timeline"]] as const} /></div>
       {!apps.length && <Empty title="Nothing tracked yet">Open any role and pick a stage to start tracking it.</Empty>}
       {apps.length > 0 && view === "board" && <div className="board">{[...active, "rejected" as Stage, "withdrawn" as Stage].map(s => { const xs = apps.filter(a => a.stage === s); return (
         <div key={s} className={`lane${over === s ? " over" : ""}`} onDragOver={e => { e.preventDefault(); setOver(s); }} onDragLeave={() => setOver(null)}
           onDrop={e => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData("text/plain"); if (id) moveApp(id, s); }}>
           <h3><span>{s}</span><span className="num t4">{xs.length}</span></h3>
-          {xs.map(a => <div key={a.id} className="card" draggable onDragStart={e => e.dataTransfer.setData("text/plain", a.id)}>
+          <AnimatePresence initial={false}>{xs.map(a => <motion.div key={a.id} layout layoutId={`app-${a.id}`} transition={spring} initial={{ opacity: 0, scale: .96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .96 }}>
+            <div className="card" draggable onDragStart={e => e.dataTransfer.setData("text/plain", a.id)}>
             <a className="title" href={`#/jobs/${a.id}`}>{a.title}</a><div className="t3 xs">{a.company}</div>
-            {a.followUp && <div className="pill brass" style={{ marginTop: 6 }}>Follow up {new Date(a.followUp).toLocaleDateString()}</div>}</div>)}
+            {a.followUp && <div className="pill brass" style={{ marginTop: 6 }}>Follow up {new Date(a.followUp).toLocaleDateString()}</div>}</div></motion.div>)}</AnimatePresence>
         </div>); })}</div>}
       {apps.length > 0 && view === "table" && <section className="panel" style={{ overflowX: "auto" }}><table className="table"><thead><tr><th>Role</th><th>Stage</th><th>Follow up</th><th>Contact</th><th>Resume used</th><th>Notes</th></tr></thead><tbody>
         {apps.map(a => <tr key={a.id}><td><a href={`#/jobs/${a.id}`} style={{ fontWeight: 550 }}>{a.title}</a><div className="t3 xs">{a.company}</div></td>
@@ -103,7 +106,7 @@ export function Settings({ theme, setTheme }: { theme: string; setTheme: (t: str
     <div className="page" style={{ maxWidth: 860 }}>
       <div className="page-head"><h1>Settings</h1></div>
       <section className="panel"><div className="panel-body" style={{ paddingTop: 16 }}><dl className="kv">
-        <dt>Theme</dt><dd><div className="seg">{["dark", "light", "system"].map(t => <button key={t} aria-pressed={theme === t} onClick={() => setTheme(t)} style={{ textTransform: "capitalize" }}>{t}</button>)}</div></dd>
+        <dt>Theme</dt><dd><Seg id="theme" label="Theme" value={theme as string} onChange={t => setTheme(t)} options={[["dark", "Dark"], ["light", "Light"], ["system", "System"]] as const} /></dd>
         <dt>Browser alerts</dt><dd><button className="btn" onClick={async () => { const p = "Notification" in window ? await Notification.requestPermission() : "denied"; seen.set(x => ({ ...x, browserAlerts: p === "granted" })); }}>
           <Bell />{s.browserAlerts ? "On while ATLAS is open" : "Turn on"}</button><p className="t3 xs" style={{ marginTop: 6 }}>Alerts fire for new high-priority roles while a tab is open. Email or phone alerts need a separate free service; not set up.</p></dd>
         <dt>Profile and weights</dt><dd className="t2">Edited in your private <code>config/profile.yaml</code> and the <code>ATLAS_PROFILE_YAML</code> secret. Changes apply on the next pipeline run.</dd>

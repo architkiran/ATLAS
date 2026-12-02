@@ -1,12 +1,16 @@
 import { BadgeCheck, CalendarClock, Repeat2 } from "lucide-react";
 import type { Job } from "../data";
 import { ago, isVerified24h, money, postedAt } from "../data";
+import { motion } from "motion/react";
 import { Monogram, Ring, Sp } from "../ui";
+import { spring } from "../ui/motion";
 
-export function JobRow({ job, score, selected, onSelect }: { job: Job; score?: number; selected?: boolean; onSelect: () => void }) {
+export function JobRow({ job, score, selected, onSelect, index = 0, group = "list" }: { job: Job; score?: number; selected?: boolean; onSelect: () => void; index?: number; group?: string }) {
   const m = money(job), v24 = isVerified24h(job);
   return (
-    <button className="job" aria-selected={selected} onClick={onSelect}>
+    <motion.button className="job" aria-selected={selected} onClick={onSelect}
+      initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.32, ease: [0.2, 0.8, 0.2, 1], delay: Math.min(index, 14) * 0.025 }}>
+      {selected && <motion.span layoutId={`sel-${group}`} className="job-sel" transition={spring} />}
       <Monogram name={job.company_name} />
       <span style={{ minWidth: 0 }}>
         <div className="title ellipsis">{job.title}</div>
@@ -22,6 +26,6 @@ export function JobRow({ job, score, selected, onSelect }: { job: Job; score?: n
         </div>
       </span>
       <span className="right"><Ring value={job.eligible ? (score ?? job.rank_score) : null} muted={!job.eligible} /></span>
-    </button>
+    </motion.button>
   );
 }

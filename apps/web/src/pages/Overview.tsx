@@ -6,6 +6,7 @@ import { go } from "../router";
 import { activeResume, resumes } from "../store/resume";
 import { rerank } from "../score";
 import { Bars, Dial, Empty, SP_COLOR, Stack } from "../ui";
+import { Num, Rise } from "../ui/motion";
 
 export function Overview({ b }: { b: Bundle }) {
   const rs = resumes.use(); const r = rs.rerank ? activeResume(rs) : null;
@@ -19,10 +20,10 @@ export function Overview({ b }: { b: Bundle }) {
   const sponsorAB = (j.eligible_by_sponsorship.A ?? 0) + (j.eligible_by_sponsorship.B ?? 0);
   return (
     <div className="page">
-      <section className="hero">
+      <Rise i={0}><section className="hero">
         <div>
           <div className="t3 sm row-flex"><span className="live"><i />Live</span> · last run {last ? `${fmtTime(last.finished_at)} ET` : "pending"}</div>
-          <div className="hero-figure" style={{ marginTop: 14 }}>{v24.length}<small>verified in 24h</small></div>
+          <div className="hero-figure" style={{ marginTop: 14 }}><Num value={v24.length} /><small>verified in 24h</small></div>
           <h1>{v24.length ? `Eligible roles whose original posting time is proven to be in the last 24 hours.` : `No eligible role has a proven posting time inside the last 24 hours yet.`}</h1>
           <p className="t3">Roles with an unproven time stay out of this count: {j.unverified_new.toLocaleString()} newly discovered roles are in the unverified feed.</p>
           <div className="meta">
@@ -32,19 +33,19 @@ export function Overview({ b }: { b: Bundle }) {
           </div>
         </div>
         <Dial jobs={b.jobs.filter(x => x.eligible || x.family)} onPick={x => go(`jobs/${x.id}`)} />
-      </section>
+      </section></Rise>
 
-      <div className="metrics" style={{ marginBottom: 16 }}>
-        <div className="metric accent"><b>{j.eligible.toLocaleString()}</b><span>Eligible open roles</span></div>
-        <div className="metric"><b>{j.relevant_open.toLocaleString()}</b><span>Relevant roles tracked</span></div>
-        <div className="metric"><b>{(c.sources.by_state.active ?? 0).toLocaleString()}</b><span>Sources monitored</span></div>
-        <div className="metric"><b>{j.needs_review.toLocaleString()}</b><span>Waiting for review</span></div>
-      </div>
+      <Rise i={1} className="metrics" style={{ marginBottom: 16 }}>
+        <div className="metric accent"><b><Num value={j.eligible} /></b><span>Eligible open roles</span></div>
+        <div className="metric"><b><Num value={j.relevant_open} /></b><span>Relevant roles tracked</span></div>
+        <div className="metric"><b><Num value={c.sources.by_state.active ?? 0} /></b><span>Sources monitored</span></div>
+        <div className="metric"><b><Num value={j.needs_review} /></b><span>Waiting for review</span></div>
+      </Rise>
 
-      <div className="grid cols-main">
+      <Rise i={2} className="grid cols-main">
         <section className="panel">
           <div className="panel-head"><h2>Act on these first{r ? ` · ranked with ${r.name}` : ""}</h2><a href="#/jobs">All eligible</a></div>
-          {top.length ? <div className="list">{top.map(({ x, s }) => <JobRow key={x.id} job={x} score={s} onSelect={() => go(`jobs/${x.id}`)} />)}</div>
+          {top.length ? <div className="list">{top.map(({ x, s }, i) => <JobRow key={x.id} index={i} group="top" job={x} score={s} onSelect={() => go(`jobs/${x.id}`)} />)}</div>
             : <Empty title="Nothing passes every gate yet">Check the review queue, or widen countries and experience in your profile.</Empty>}
         </section>
         <div className="grid" style={{ alignContent: "start" }}>
@@ -62,7 +63,7 @@ export function Overview({ b }: { b: Bundle }) {
               <p className="sm t2" style={{ marginBottom: 12 }}><Radar size={14} style={{ verticalAlign: -2 }} /> {share}% of relevant roles come from two platforms{share > 70 ? ", so discovery is pushing toward others" : ""}. {c.sources.stale_3d} sources have not succeeded in 3+ days. Data generated {ago(c.generated_at)}.</p>
               <Bars data={j.by_family} labels={FAMILY} /></div></section>
         </div>
-      </div>
+      </Rise>
     </div>
   );
 }
