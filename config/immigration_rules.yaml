@@ -1,0 +1,97 @@
+# Versioned country rules shown in the Countries view. Each rule: summary, source, last_verified, review_by, status.
+# status: current | contested | unverified. Never treat these as legal advice; confirm with a DSO or immigration adviser.
+US:
+  route_summary: "F-1 OPT (12 months, plus 24-month STEM OPT extension for eligible degrees and employers), then usually H-1B via the annual cap lottery or a cap-exempt employer."
+  rules:
+    - key: h1b_weighted_selection
+      summary: "H-1B cap selection is weighted by wage level: Level IV gets 4 entries, Level III 3, Level II 2, Level I 1. Entry-level wages have the lowest odds, so stated salary matters."
+      source: https://www.govinfo.gov/content/pkg/FR-2025-12-29/html/2025-23853.htm
+      effective_from: 2026-02-27
+      last_verified: 2026-12-01
+      review_by: 2027-02-01
+      status: current
+    - key: h1b_100k_payment
+      summary: "A $100,000 payment applies to some new H-1B petitions for workers outside the US. Change of status inside the US is exempt. Courts vacated the implementing policies in June and September 2026; the government appealed. Status is moving."
+      source: https://www.bu.edu/isso/2025/10/20/uscis-publishes-additional-guidance-regarding-100000-h-1b-fee/
+      effective_from: 2025-09-21
+      last_verified: 2026-12-01
+      review_by: 2027-01-15
+      status: contested
+    - key: f1_fixed_admission
+      summary: "F-1 duration of status was replaced by fixed admission periods from 15 Sept 2026. OPT continues but may need an I-539 alongside the I-765; transition relief applies if the I-765 is filed by 18 Mar 2027."
+      source: https://www.federalregister.gov/documents/2026/07/17/2026-14439
+      effective_from: 2026-09-15
+      last_verified: 2026-12-01
+      review_by: 2027-03-01
+      status: current
+    - key: stem_opt_everify
+      summary: "STEM OPT requires an E-Verify employer. ATLAS cannot check this automatically: E-Verify has no bulk employer download."
+      source: https://www.e-verify.gov/
+      last_verified: 2026-12-01
+      review_by: 2027-06-01
+      status: unverified
+GB:
+  route_summary: "Skilled Worker visa needs a licensed sponsor and a role at degree level (RQF 6). New entrants can be paid a lower threshold."
+  rules:
+    - key: skilled_worker_threshold
+      summary: "General salary threshold £41,700 a year since 22 July 2025, or the occupation going rate if higher. New entrants (including recent graduates) can qualify at £33,400, for up to 4 years in total including any Graduate visa time."
+      source: https://www.gov.uk/government/publications/review-of-salary-requirements/review-of-salary-requirements-accessible
+      effective_from: 2025-07-22
+      last_verified: 2026-12-01
+      review_by: 2027-04-01
+      status: current
+    - key: sponsor_licence_not_role
+      summary: "A sponsor licence shows the employer can sponsor. It does not mean this role will be sponsored, so licensed employers are class B, not A."
+      source: https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers
+      last_verified: 2026-12-01
+      review_by: 2027-06-01
+      status: current
+    - key: graduate_route
+      summary: "The UK Graduate visa is for UK degree holders. A US degree does not qualify."
+      source: https://www.gov.uk/graduate-visa
+      last_verified: 2026-12-01
+      review_by: 2027-06-01
+      status: current
+CA:
+  route_summary: "Most foreign workers need an employer-specific work permit: LMIA-based (including the Global Talent Stream) or an LMIA-exempt category."
+  rules:
+    - key: lmia_employer_specific
+      summary: "LMIA-based work permits tie you to the employer, occupation and location in the LMIA. The employer starts the process."
+      source: https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-temporary-foreign/temporary-foreign-worker-program.html
+      last_verified: 2026-12-01
+      review_by: 2027-06-01
+      status: current
+    - key: global_talent_stream
+      summary: "Global Talent Stream is a fast LMIA for in-demand tech occupations, with work permit processing targeted at about two weeks under the Global Skills Strategy."
+      source: https://www.canada.ca/en/employment-social-development/services/foreign-workers/global-talent/requirements
+      last_verified: 2026-12-01
+      review_by: 2027-06-01
+      status: current
+    - key: pgwp_not_applicable
+      summary: "The Post-Graduation Work Permit is for graduates of eligible Canadian institutions. A US degree does not qualify."
+      source: https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation.html
+      last_verified: 2026-12-01
+      review_by: 2027-06-01
+      status: current
+AU:
+  route_summary: "Employer-sponsored Skills in Demand (subclass 482) visa. The employer nominates the role; salary must meet the income threshold."
+  rules:
+    - key: sid_thresholds
+      summary: "From 1 July 2026: Core Skills income threshold AUD 79,499; Specialist Skills AUD 146,717. Usually needs relevant work experience, which can rule out new graduates."
+      source: https://www.bakermckenzie.com/en/insight/publications/2026/03/australia-skilled-visa-income-threshold-indexation-2026-27
+      effective_from: 2026-07-01
+      last_verified: 2026-12-01
+      review_by: 2027-07-01
+      status: current
+    - key: no_public_sponsor_list
+      summary: "Australia publishes no named list of current sponsors, so Australian roles rely on posting text for sponsorship evidence."
+      source: https://www.homeaffairs.gov.au/
+      last_verified: 2026-12-01
+      review_by: 2027-06-01
+      status: current
+    - key: graduate_visa_us_degree
+      summary: "Australia's Temporary Graduate visa needs an Australian qualification. A US degree does not qualify."
+      source: https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/temporary-graduate-485
+      last_verified: 2026-12-01
+      review_by: 2027-06-01
+      status: current

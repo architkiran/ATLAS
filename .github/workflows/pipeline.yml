@@ -9,7 +9,7 @@ on:
     inputs:
       minutes: { description: "wall-clock budget (minutes)", default: "15" }
 concurrency: { group: pipeline, cancel-in-progress: false }   # overlap lock
-permissions: { contents: write }
+permissions: { contents: write, issues: read }
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -19,6 +19,7 @@ jobs:
       PROFILE: ${{ secrets.ATLAS_PROFILE_YAML }}
       MINUTES: ${{ github.event.inputs.minutes || '15' }}
       SCHEDULE: ${{ github.event.schedule || 'manual' }}
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

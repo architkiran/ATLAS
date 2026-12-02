@@ -5,17 +5,19 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import time
 from datetime import datetime, timedelta, timezone
 
 import httpx
 
 from atlas.adapters.base import AdapterError, ErrorClass
-from atlas.adapters.registry import ADAPTERS
+from atlas.adapters.jsonld import safe_public_url
+from atlas.adapters.registry import ADAPTERS, BOARD_SEEDS
 from atlas.adapters.workday import Workday, WorkdayLane
 from atlas.db.store import Store
 from atlas.discovery.detect import detect
-from atlas.discovery.seeds import github_seed_urls, urls_in_text
+from atlas.discovery.seeds import github_seed_urls, issue_seed_urls, urls_in_text
 from atlas.eligibility.taxonomy import search_terms, title_maybe_relevant
 from atlas.pipeline.process import process
 
@@ -45,6 +47,22 @@ async def discover(store: Store, client: httpx.AsyncClient, log: dict) -> None:
         t = detect(url)
         if t and t.platform in ADAPTERS:
             added += add_frontier(store, t.platform, t.slug, company, origin)
+    repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
+    if repo and token:
+        async for url, _, origin in issue_seed_urls(client, repo, token):
+            if url is None:
+                log.setdefault("seed_errors", []).append(origin)
+                continue
+            t = detect(url)
+            if t and t.platform in ADAPTERS:
+                added += add_frontier(store, t.platform, t.slug, None, origin, 0.95)   # owner asked for it: validate first
+            elif safe_public_url(url):   # unknown platform: try schema.org JobPosting data on the page itself
+                added += add_frontier(store, "jsonld", url.split("#")[0], None, origin, 0.9)
+            else:
+                log.setdefault("unsupported_submissions", []).append(url[:200])
+    for plat, slug in BOARD_SEEDS:
+        store.x("""insert or ignore into sources (id, platform, slug, company_name, state, discovery_method, priority, next_run_at, created_at)
+                   values (?,?,?,?, 'active', 'board_registry', 0.6, ?, ?)""", (f"{plat}:{slug}", plat, slug, None, iso(now()), iso(now())))
     store.commit()
     log["frontier_added"] = added
 
@@ -163,6 +181,7 @@ async def acquire(store: Store, client: httpx.AsyncClient, run_id: int, max_sour
                             (src["id"], *seen_ids, iso(now() - timedelta(days=7))))
                 rel = store.q("select count(*) c from jobs j join observations o on o.job_id=j.id where o.source_id=? and o.active=1 and j.family is not null", (src["id"],))[0]["c"]
                 hours = 4 if rel >= 3 else 12 if rel >= 1 else 72   # adaptive cadence by unique relevant yield
+                hours = max(hours, getattr(adapter, "min_interval_hours", 0))   # honour source terms (e.g. Remotive)
                 store.x("""update sources set consecutive_failures=0, state='active', last_attempt_at=?, last_success_at=?, last_error=null,
                            next_run_at=?, jobs_seen=?, relevant_jobs=? where id=?""",
                         (iso(started), iso(now()), iso(now() + timedelta(hours=hours)), len(postings), rel, src["id"]))

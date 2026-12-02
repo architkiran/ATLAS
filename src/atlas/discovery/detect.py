@@ -56,6 +56,9 @@ def detect(url: str) -> Tenant | None:
         sub = host.split(".")[0]
         if _ok(sub) and sub != "www":
             return Tenant("recruitee", sub)
+    elif host.endswith(".teamtailor.com") or ".jobs.personio." in host:
+        from atlas.discovery.detect_more import detect_more
+        return detect_more(url)
     elif host.endswith(".myworkdayjobs.com"):
         m = re.match(r"^([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com$", host)
         if m:

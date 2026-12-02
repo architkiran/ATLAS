@@ -16,7 +16,8 @@ JOB_COLS = ["id", "company_name", "title", "family", "tier", "seniority", "count
             "freshness_class", "freshness_reason", "earliest_possible_at", "latest_possible_at", "in_verified_24h", "in_unverified_new",
             "first_observed_at", "last_observed_at", "status", "sponsorship_class", "sponsorship_signal", "sponsorship_excerpt",
             "experience_evidence", "needs_review", "review_reasons", "eligible", "gate_reasons", "rank_score", "priority",
-            "score_breakdown", "matched_skills", "missing_skills"]
+            "score_breakdown", "matched_skills", "missing_skills", "deadline", "deadline_evidence", "salary_min", "salary_max",
+            "salary_currency", "reposted"]
 JSON_COLS = {"countries", "sponsorship_excerpt", "experience_evidence", "review_reasons", "gate_reasons", "score_breakdown", "matched_skills", "missing_skills"}
 
 
@@ -25,7 +26,7 @@ def _row(r) -> dict:
     for k in JSON_COLS:
         d[k] = json.loads(d[k] or "[]")
     d["countries"] = sorted({c if c in ("US", "CA", "GB", "AU") else "OTHER" for c in d["countries"]})
-    for k in ("in_verified_24h", "in_unverified_new", "needs_review", "eligible", "masters_sub"):
+    for k in ("in_verified_24h", "in_unverified_new", "needs_review", "eligible", "masters_sub", "reposted"):
         d[k] = bool(d[k])
     return d
 
@@ -77,8 +78,12 @@ def export(store: Store, out_dir: str) -> dict:
         "relevant_jobs_by_platform": by_source, "top2_platform_share": round(top2, 3),
     }
     key = os.environ.get("ATLAS_DATA_KEY")
+    import yaml
+    rules = yaml.safe_load(open(Path(__file__).resolve().parents[3] / "config" / "immigration_rules.yaml"))
+    reg = {r["dataset"]: {"employers": r["n"], "version": r["v"], "retrieved_at": r["t"]}
+           for r in store.q("select dataset, count(*) n, max(dataset_version) v, max(retrieved_at) t from sponsor_register group by dataset")}
     files = {"jobs.json": jobs, "descriptions.json": descs, "sources.json": sources, "coverage.json": coverage,
-             "runs.json": {"pipeline": runs, "source_runs": src_runs}, "meta.json": {"generated_at": gen, "jobs": len(jobs)}}
+             "runs.json": {"pipeline": runs, "source_runs": src_runs}, "countries.json": {"rules": rules, "registers": reg}, "meta.json": {"generated_at": gen, "jobs": len(jobs)}}
     for name, data in files.items():
         raw = json.dumps(data, default=str, separators=(",", ":")).encode()
         if key:

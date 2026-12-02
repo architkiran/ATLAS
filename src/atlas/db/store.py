@@ -52,8 +52,10 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
         cols = {r[1] for r in self.db.execute("pragma table_info(jobs)")}
-        if "reposted" not in cols:   # forward migration for existing state files
-            self.db.execute("alter table jobs add column reposted int default 0")
+        for col, typ in (("reposted", "int default 0"), ("deadline", "text"), ("deadline_evidence", "text"), ("salary_min", "real"),
+                         ("salary_max", "real"), ("salary_currency", "text")):
+            if col not in cols:   # forward migration for existing state files
+                self.db.execute(f"alter table jobs add column {col} {typ}")
 
     def q(self, sql: str, args: tuple | dict = ()):
         return self.db.execute(sql, args).fetchall()

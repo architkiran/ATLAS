@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from atlas.contracts.models import DateField, RawPosting
 from atlas.db.store import Store
 from atlas.eligibility.experience import extract, passes_gate
+from atlas.eligibility.extras import deadline, salary
 from atlas.eligibility.location import arrangement, countries
 from atlas.eligibility.taxonomy import classify
 from atlas.freshness.engine import assess
@@ -82,6 +83,8 @@ def process(store: Store, p: RawPosting, company_name: str | None, now: datetime
            "company_norm": cnorm, "title": p.title, "description": p.description_text, "required_years": exp.required_years_min,
            "tier": cls.tier, "in_verified_24h": fr.in_verified_24h, "latest_possible_at": fr.latest_possible,
            "original_published_at": fr.original_published_at}
+    dl, dl_ev = deadline(p.description_text, ctry[0] if ctry else None)
+    smin, smax, scur = salary(p.description_text, ctry[0] if ctry else None)
     sc = score(job, now)
     if sc.eligible and any("clearance" in r for r in review):   # unresolved eligibility question: hold out of the eligible feed
         sc.eligible, sc.priority = False, "ineligible"
@@ -93,7 +96,8 @@ def process(store: Store, p: RawPosting, company_name: str | None, now: datetime
                apply_url=p.apply_url, requisition_id=str(req) if req else None, original_published_at=_iso(fr.original_published_at),
                freshness_class=fr.klass.value, freshness_reason=fr.reason, earliest_possible_at=_iso(fr.earliest_possible),
                latest_possible_at=_iso(fr.latest_possible), in_verified_24h=int(fr.in_verified_24h), in_unverified_new=int(fr.in_unverified_new_feed),
-               first_observed_at=_iso(job_first), last_observed_at=_iso(now), status="open", reposted=int(reposted), sponsorship_class=sp.klass, sponsorship_signal=sp.reason,
+               first_observed_at=_iso(job_first), last_observed_at=_iso(now), status="open" if not (dl and dl < now) else "closed", reposted=int(reposted),
+               deadline=_iso(dl), deadline_evidence=dl_ev, salary_min=smin, salary_max=smax, salary_currency=scur, sponsorship_class=sp.klass, sponsorship_signal=sp.reason,
                sponsorship_excerpt=Store.j(sp.evidence), experience_evidence=Store.j(exp.evidence), needs_review=int(bool(review) and cls.relevant),
                review_reasons=Store.j(review), eligible=int(sc.eligible), gate_reasons=Store.j(sc.gate_reasons), match_score=sc.breakdown.get("skills"),
                rank_score=sc.total, priority=sc.priority, score_breakdown=Store.j(sc.breakdown), matched_skills=Store.j(sc.matched),
