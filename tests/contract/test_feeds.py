@@ -194,3 +194,29 @@ async def test_wrong_root_is_parse_error():
 def test_detect_more(url, expected):
     t = detect_more(url)
     assert (t.source_id if t else None) == expected
+
+SF_RSS = """<?xml version="1.0" encoding="UTF-8" ?><rss version='2.0'><channel>
+<item><title><![CDATA[Associate Data Analyst (Waltham, MA, US, 02451)]]></title><link>https://jobs-ats.example.com/job/Waltham-Associate-Data-Analyst-MA-02451/1234567/</link>
+<guid>https://jobs-ats.example.com/job/Waltham-Associate-Data-Analyst-MA-02451/1234567/</guid><pubDate>Tue, 01 Dec 2026 14:00:00 GMT</pubDate>
+<description><![CDATA[<p>SQL and Tableau</p>]]></description></item></channel></rss>"""
+
+async def test_successfactors_parses_and_dedups():
+    import atlas.adapters.successfactors as m
+    from atlas.adapters.successfactors import SuccessFactors
+    from atlas.contracts.models import TimestampSemantics as TS
+
+    async def nosleep(_):
+        return None
+    m.asyncio = type("A", (), {"sleep": staticmethod(nosleep)})
+    with respx.mock:
+        respx.get(url__startswith="https://jobs-ats.example.com/services/rss/job/").mock(return_value=httpx.Response(200, text=SF_RSS, headers={"content-type": "application/rss+xml"}))
+        async with httpx.AsyncClient() as c:
+            a = SuccessFactors(c)
+            jobs = await a.fetch("jobs-ats.example.com")
+    assert len(jobs) == 1 and jobs[0].title == "Associate Data Analyst" and jobs[0].location_raw == "Waltham, MA, US, 02451"
+    assert jobs[0].external_id == "1234567" and jobs[0].dates[0].semantics == TS.UNKNOWN and not a.complete
+
+def test_successfactors_detection():
+    from atlas.discovery.detect import detect
+    assert detect("https://careers.paramount.com/job/Burbank-Lead-Engineer-CA-91505/1300123456/").source_id == "successfactors:careers.paramount.com"
+    assert detect("https://example.com/about/") is None

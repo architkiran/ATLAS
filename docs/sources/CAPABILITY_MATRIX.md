@@ -14,6 +14,9 @@ GitHub Actions run on 2026-12-01 (public tenants, no authentication).
 
 | Workday | public career-site JSON (grey, see ADR 0003) | partial: works, but GitHub runner IPs get HTTP 429 after ~3 requests | `postedOn` relative string -> interval, never verified | paced single lane, 40 requests/run budget |
 
+| SAP SuccessFactors (Career Site Builder) | public RSS feed `/services/rss/job/` | verified live on 4 employer sites (2026-12-01) | `pubDate` (meaning undocumented: UNKNOWN) | keyword queries, ~20 items each, partial fetch; 67 candidate hosts found by discovery |
+| Teamtailor, Personio, We Work Remotely, Remotive, JSON-LD pages | public feeds / schema.org | contract-tested; awaiting first live run | conservative (UNKNOWN / CREATED) | Remotive: max 4 requests/day, attribution |
+
 Not yet implemented: iCIMS, Oracle, SuccessFactors, Personio, Teamtailor, BambooHR, and all job boards.
 LinkedIn, Indeed, Glassdoor, Handshake: no permitted free automated access is assumed; import paths only (see RESEARCH_SOURCES.md when ready).
 Hand-written fixtures prove parsing only; live results above are the evidence of operation.

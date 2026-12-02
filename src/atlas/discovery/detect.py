@@ -65,4 +65,8 @@ def detect(url: str) -> Tenant | None:
             p = [x for x in parts if not re.fullmatch(r"[a-z]{2}-[A-Za-z]{2}", x)]  # drop locale segment
             if p and _ok(p[0]) and p[0].lower() not in ("job", "details"):
                 return Tenant("workday", f"{m.group(1)}|{m.group(2)}|{p[0]}")
+    # SuccessFactors Career Site Builder (jobs2web): job pages look like /job/<title-slug>/<numeric id>/ on the employer's own host.
+    # This is a candidate only; validation confirms it by probing the host's RSS feed.
+    if host and re.search(r"/job/[^/]+/\d{6,}/?$", u.path) and not re.search(r"(lever|greenhouse|ashby|workable|smartrecruiters|myworkday)", host):
+        return Tenant("successfactors", host)
     return None
