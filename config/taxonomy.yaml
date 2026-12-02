@@ -20,13 +20,16 @@ families:
             'data scientist', 'decision scientist', 'machine learning (engineer|analyst)', '\bml engineer', '\bai (data )?analyst']
   graduate_programs:
     tier: 4
+    # programs only: "new grad" alone (e.g. "FPGA Engineer, New Grad") is not a graduate program; data roles match their own family
     title: ['graduate (analyst|data|analytics|technology|business|engineering|consulting|rotational|development) (program|programme|scheme)',
-            'graduate scheme', 'graduate programme', 'graduate program', 'emerging talent', 'early careers? (program|programme)', 'university graduate',
-            'campus hire', 'management trainee', 'leadership development program', 'new grad', 'analyst development program',
-            'technology development program', '20(2[6-9]|3[0-9]) (graduate|analyst|new grad)']
+            'graduate scheme', 'graduate programme', 'graduate program', 'emerging talent (program|programme)', 'early careers? (program|programme)',
+            'management trainee', 'leadership development program', 'analyst development program', 'rotational (program|programme)',
+            'technology development program', '20(2[6-9]|3[0-9]) (graduate|analyst) (program|programme|scheme)']
+    require_signals: true
+hard_signals: ['\bsql\b', 'python', 'tableau', 'power bi', 'looker', '\betl\b', 'data pipeline', 'pandas', 'spark', 'statistic', 'data model', '\br\b programming', 'dbt', 'snowflake', 'bigquery']
 signals: ['\bsql\b', 'python', 'tableau', 'power bi', 'excel', 'dashboards?', 'reporting', 'etl', 'data model', 'statistic', 'forecast',
           'analytics', 'pandas', 'spark', 'data pipeline', 'visuali[sz]', 'kpi']
 exclude_title: ['intern(ship)?\b', 'co-?op\b', 'sales (representative|executive|associate)', 'account executive', 'administrative assistant',
-                'receptionist', 'nurse', 'driver', 'warehouse', 'technician', 'mechanic', 'cashier', 'recruiter', 'teacher', 'professor', 'phd', 'site reliability', '\bsre\b', 'design engineer', 'security engineer']
+                'receptionist', 'nurse', 'driver', 'warehouse', 'technician', 'mechanic', 'cashier', 'recruiter', 'teacher', 'professor', 'phd', 'site reliability', 'business systems analyst', '\bit business analyst', 'salesforce', 'servicenow', '\bsap\b', 'workday analyst', 'oracle (ebs|fusion|analyst)', 'fpga', 'propulsion', 'mechanical', 'civil engineer', 'electrical engineer', 'hardware', '\bsre\b', 'design engineer', 'security engineer']
 # server-side search terms for platforms that support text search (keeps request volume low)
 search_terms: ['analyst', 'data', 'analytics', 'graduate', 'business intelligence', 'new grad']

@@ -79,7 +79,8 @@ def process(store: Store, p: RawPosting, company_name: str | None, now: datetime
         review.append("description not retrieved")
     if txt.signal not in ("citizenship_required",) and re.search(r"\b(?:security|secret|ts/sci|top secret|public trust)\s+clearance\b", p.description_text, re.I):
         review.append("security clearance mentioned (preferred or unspecified); eligibility for visa holders unclear")
-    job = {"relevant": cls.relevant, "countries": ctry, "sponsorship_class": sp.klass, "experience_ok": passes_gate(exp, profile()["max_required_years"]),
+    job = {"relevant": cls.relevant, "countries": ctry, "sponsorship_class": sp.klass, "experience_ok": passes_gate(exp, profile()["max_required_years"],
+                                                                         any(re.search(r"\b(ms|m\.s\.|master|mba|msc)\b", d, re.I) for d in profile().get("degrees", []))),
            "company_norm": cnorm, "title": p.title, "description": p.description_text, "required_years": exp.required_years_min,
            "tier": cls.tier, "in_verified_24h": fr.in_verified_24h, "latest_possible_at": fr.latest_possible,
            "original_published_at": fr.original_published_at}
